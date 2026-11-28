@@ -1312,6 +1312,13 @@ function New-DmInventoryProfileProposal {
             message = 'The generated profile proposal did not pass the installed version-one schema.'
         }
     }
+    $filesystem = Test-DmProfileFilesystem -Boundary $Boundary -Profile $parsed.profile
+    if (-not $filesystem.passed) {
+        return [pscustomobject][ordered]@{
+            passed = $false; code = 'OPERATION_FAILED'; content = $null; differences = $null
+            message = 'The generated profile proposal contains a path that cannot be validated safely.'
+        }
+    }
     [pscustomobject][ordered]@{
         passed = $true
         code = $null

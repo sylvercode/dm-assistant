@@ -1310,6 +1310,86 @@ Describe 'Read-only vault orientation and inventory' {
     }
 
     Context 'US3 review-only profile proposals' {
+        It 'validates generated profile paths before returning a proposal' {
+            $fixture = Reset-TestInventoryFixture -Notes ([ordered]@{
+                'Adventure Archive/Encounter.md' = 'Synthetic encounter.'
+            })
+            $request = New-TestInventoryRequest -VaultRoot $fixture.Root -Arguments ([ordered]@{ proposeProfile = $true })
+            Enable-TestAuthorizationProvider -VaultRoot $fixture.Root
+
+            $outcome = Invoke-DmInventory -Request $request
+
+            $outcome.result.completionCode | Should -BeExactly 'OK'
+            $parsed = ConvertFrom-DmVaultProfileYaml -Yaml $outcome.inventoryReport.profileProposal.content
+            $parsed.passed | Should -BeTrue
+            $parsed.profile.sections.adventures | Should -BeExactly 'Adventure Archive'
+            $gate = [pscustomobject]@{ gate = 'vault-authorization'; passed = $true }
+            $root = Resolve-DmVaultRoot -Gate $gate -VaultRoot $fixture.Root -Operation 'profile.validate'
+            (Test-DmProfileFilesystem -Boundary $root.boundary -Profile $parsed.profile).passed | Should -BeTrue
+            [System.IO.File]::Exists($fixture.ProfilePath) | Should -BeFalse
+        }
+
+        It 'returns no proposal when generated profile filesystem validation fails' {
+            $fixture = Reset-TestInventoryFixture -Notes ([ordered]@{
+                'Adventure Archive/Encounter.md' = 'Synthetic encounter.'
+            })
+            $request = New-TestInventoryRequest -VaultRoot $fixture.Root -Arguments ([ordered]@{ proposeProfile = $true })
+            Enable-TestAuthorizationProvider -VaultRoot $fixture.Root
+            Mock -ModuleName VaultInventory -CommandName Test-DmProfileFilesystem -MockWith {
+                [pscustomobject]@{ passed = $false; code = 'PROFILE_FILESYSTEM_INVALID'; message = 'Synthetic failure'; path = 'Adventure Archive' }
+            }
+
+            $outcome = Invoke-DmInventory -Request $request
+
+            $outcome.result.completionCode | Should -BeExactly 'OPERATION_FAILED'
+            $outcome.inventoryReport | Should -BeNull
+            [System.IO.File]::Exists($fixture.ProfilePath) | Should -BeFalse
+        }
+
+        It 'does not propose a directory link that escapes the vault' {
+            $fixture = Reset-TestInventoryFixture -Notes ([ordered]@{})
+            $linkPath = Join-Path $fixture.Root 'Adventure Archive'
+            try { [void][System.IO.Directory]::CreateSymbolicLink($linkPath, $fixture.OutsidePath) }
+            catch {
+                try { $null = New-Item -ItemType Junction -Path $linkPath -Target $fixture.OutsidePath -ErrorAction Stop }
+                catch { Set-ItResult -Skipped -Because 'directory links cannot be created here'; return }
+            }
+            Enable-TestAuthorizationProvider -VaultRoot $fixture.Root
+            $request = New-TestInventoryRequest -VaultRoot $fixture.Root
+
+            $orientation = Invoke-DmInventory -Request $request
+            $orientation.result.completionCode | Should -BeExactly 'OK'
+            @($orientation.inventoryReport.entries | ForEach-Object { $_.path }) | Should -Contain 'Adventure Archive'
+            @($orientation.inventoryReport.entries | ForEach-Object { $_.path }) | Should -Not -Contain 'Adventure Archive/secret.md'
+            $request.arguments.proposeProfile = $true
+
+            $outcome = Invoke-DmInventory -Request $request
+
+            $outcome.result.completionCode | Should -BeExactly 'OPERATION_FAILED'
+            $outcome.inventoryReport | Should -BeNull
+            $outcome.result | ConvertTo-Json -Depth 30 -Compress | Should -Not -Match ([regex]::Escape($fixture.OutsidePath))
+            [System.IO.File]::Exists($fixture.ProfilePath) | Should -BeFalse
+        }
+
+        It 'allows a proposed directory link whose target stays inside the vault' {
+            $fixture = Reset-TestInventoryFixture -Notes ([ordered]@{ 'Stories/Note.md' = 'Synthetic note.' })
+            $linkPath = Join-Path $fixture.Root 'Adventure Archive'
+            try { [void][System.IO.Directory]::CreateSymbolicLink($linkPath, (Join-Path $fixture.Root 'Stories')) }
+            catch {
+                try { $null = New-Item -ItemType Junction -Path $linkPath -Target (Join-Path $fixture.Root 'Stories') -ErrorAction Stop }
+                catch { Set-ItResult -Skipped -Because 'directory links cannot be created here'; return }
+            }
+            Enable-TestAuthorizationProvider -VaultRoot $fixture.Root
+            $request = New-TestInventoryRequest -VaultRoot $fixture.Root -Arguments ([ordered]@{ proposeProfile = $true })
+
+            $outcome = Invoke-DmInventory -Request $request
+
+            $outcome.result.completionCode | Should -BeExactly 'OK'
+            $parsed = ConvertFrom-DmVaultProfileYaml -Yaml $outcome.inventoryReport.profileProposal.content
+            $parsed.profile.sections.adventures | Should -BeExactly 'Adventure Archive'
+            @($outcome.inventoryReport.entries | ForEach-Object { $_.path }) | Should -Not -Contain 'Adventure Archive/Note.md'
+        }
+
         It 'keeps proposals opt-in and returns schema-valid unapproved content when fully determined' {
             Enable-TestAuthorizationProvider -VaultRoot $fixture.Root
             [System.IO.File]::WriteAllText(
