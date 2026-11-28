@@ -1482,6 +1482,69 @@ Describe 'Read-only vault orientation and inventory' {
             $outcome.result.errorDetails.message | Should -Not -Match 'assets/map\.png'
         }
 
+        It 'does not disclose excluded filename <Filename> copied from a profile comment' -ForEach @(
+            @{ Filename = 'assets/secret.c' }
+            @{ Filename = 'assets/secret.7' }
+            @{ Filename = 'assets/.secret.json' }
+            @{ Filename = 'assets/.secret' }
+            @{ Filename = 'assets/secret.txt2' }
+            @{ Filename = 'assets/secret.123456789' }
+        ) {
+            $profile = "# A reference to $Filename`nversion: 1`n"
+            [System.IO.File]::WriteAllText($fixture.ProfilePath, $profile, [System.Text.UTF8Encoding]::new($false))
+            Enable-TestAuthorizationProvider -VaultRoot $fixture.Root
+            $request.arguments = [ordered]@{ proposeProfile = $true }
+
+            $outcome = Invoke-DmInventory -Request $request
+
+            $outcome.result.completionCode | Should -BeExactly 'OPERATION_FAILED'
+            $outcome.inventoryReport | Should -BeNull
+            $outcome.result | ConvertTo-Json -Depth 30 -Compress | Should -Not -Match ([regex]::Escape($Filename))
+            [System.IO.File]::ReadAllText($fixture.ProfilePath) | Should -BeExactly $profile
+        }
+
+        It 'preserves profile identity and Markdown references in profile comments' {
+            $profile = "# .dmassist.yaml refers to Notes/Entry.MD`nversion: 1`n"
+            [System.IO.File]::WriteAllText($fixture.ProfilePath, $profile, [System.Text.UTF8Encoding]::new($false))
+            Enable-TestAuthorizationProvider -VaultRoot $fixture.Root
+            $request.arguments = [ordered]@{ proposeProfile = $true }
+
+            $outcome = Invoke-DmInventory -Request $request
+
+            $outcome.result.completionCode | Should -BeExactly 'OK'
+            $outcome.inventoryReport.profileProposal.content | Should -Match ([regex]::Escape('.dmassist.yaml refers to Notes/Entry.MD'))
+        }
+
+        It 'preserves configured and mentioned non-hidden directories whose names contain dots' {
+            $fixture = Reset-TestInventoryFixture -Notes ([ordered]@{})
+            foreach ($directory in @('Campagne.v1', 'My Lore.txt', 'Research.v2/Archive.7')) {
+                [void][System.IO.Directory]::CreateDirectory((Join-Path $fixture.Root $directory))
+            }
+            $profile = "# Keep Campagne.v1 and My Lore.txt.`nversion: 1`nsections:`n  adventures: Campagne.v1`n  lore: My Lore.txt`n  custom:`n    factions:`n      path: Research.v2/Archive.7`n      description: Synthetic faction section`n"
+            [System.IO.File]::WriteAllText($fixture.ProfilePath, $profile, [System.Text.UTF8Encoding]::new($false))
+            Enable-TestAuthorizationProvider -VaultRoot $fixture.Root
+            $request = New-TestInventoryRequest -VaultRoot $fixture.Root -Arguments ([ordered]@{ proposeProfile = $true })
+
+            $outcome = Invoke-DmInventory -Request $request
+
+            $outcome.result.completionCode | Should -BeExactly 'OK'
+            $outcome.inventoryReport.profileProposal.content | Should -BeExactly $profile
+            [System.IO.File]::ReadAllText($fixture.ProfilePath) | Should -BeExactly $profile
+        }
+
+        It 'does not treat a different excluded file path as an observed directory' {
+            [void][System.IO.Directory]::CreateDirectory((Join-Path $fixture.Root 'secret.c'))
+            $profile = "# A reference to assets/secret.c`nversion: 1`n"
+            [System.IO.File]::WriteAllText($fixture.ProfilePath, $profile, [System.Text.UTF8Encoding]::new($false))
+            Enable-TestAuthorizationProvider -VaultRoot $fixture.Root
+            $request.arguments = [ordered]@{ proposeProfile = $true }
+
+            $outcome = Invoke-DmInventory -Request $request
+
+            $outcome.result.completionCode | Should -BeExactly 'OPERATION_FAILED'
+            $outcome.inventoryReport | Should -BeNull
+        }
+
         It 'leaves ordinary, ambiguous, stale, and failed requests read-only with and without a profile' {
             Enable-TestAuthorizationProvider -VaultRoot $fixture.Root
             $beforeAbsent = ConvertTo-Json -InputObject (Get-TestOwnedVaultSnapshot -Fixture $fixture) -Depth 10 -Compress

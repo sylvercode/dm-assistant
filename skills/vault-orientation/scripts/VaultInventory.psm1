@@ -1097,11 +1097,27 @@ function New-DmInventoryProfileProposal {
             $bom = [string][char]0xFEFF
             $originalText = $originalText.Substring(1)
         }
+        $directoryReferences = [System.Collections.Generic.List[object]]::new()
+        $directoryRegexOptions = if ([System.StringComparison]$Boundary.comparison -eq [System.StringComparison]::OrdinalIgnoreCase) {
+            [System.Text.RegularExpressions.RegexOptions]::IgnoreCase -bor [System.Text.RegularExpressions.RegexOptions]::CultureInvariant
+        }
+        else { [System.Text.RegularExpressions.RegexOptions]::None }
+        foreach ($directory in $entryDirectories) {
+            if (-not $directory.Contains('.')) { continue }
+            $escapedDirectory = [regex]::Escape($directory).Replace('/', '[\\/]')
+            $directoryPattern = '(?<![\w./@\\-])' + $escapedDirectory + '(?![\w/@\\-]|\.[\w-])'
+            foreach ($reference in [regex]::Matches($originalText, $directoryPattern, $directoryRegexOptions)) {
+                $directoryReferences.Add($reference)
+            }
+        }
         $unsafeFilename = $false
-        foreach ($match in [regex]::Matches($originalText, '(?<![\w./@-])(?<name>(?:[\w.-]+[\\/])*[\w-]+\.(?<ext>[A-Za-z]{2,8}))')) {
+        foreach ($match in [regex]::Matches($originalText, '(?<![\w./@\\-])(?<name>(?:[\w.-]+[\\/])*(?:\.?[\w-]+(?:\.[\w-]+)*\.(?<ext>[^\s./\\\[\](){},;:"''<>|]+)|\.(?<ext>[\w-]+)))')) {
             $candidateName = [string]$match.Groups['name'].Value
             $extension = [string]$match.Groups['ext'].Value
-            if ($candidateName -cne 'dmassist.yaml' -and $extension -inotmatch '^md$') {
+            $directoryReference = @($directoryReferences | Where-Object {
+                $match.Index -ge $_.Index -and ($match.Index + $match.Length) -le ($_.Index + $_.Length)
+            }).Count -gt 0
+            if ($candidateName -cne '.dmassist.yaml' -and $extension -ine 'md' -and -not $directoryReference) {
                 $unsafeFilename = $true
                 break
             }
