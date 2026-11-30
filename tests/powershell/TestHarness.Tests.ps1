@@ -84,6 +84,32 @@ Describe 'Test vault fixture ownership' {
 }
 
 Describe 'No-follow test vault snapshots' {
+    It 'refuses a linked owned fixture root without traversing its target' {
+        $target = Join-Path $TestDrive ('caller-' + [guid]::NewGuid().ToString('N'))
+        [void][System.IO.Directory]::CreateDirectory((Join-Path $target 'vault'))
+        $sentinel = Join-Path $target 'caller-owned.txt'
+        [System.IO.File]::WriteAllText($sentinel, 'preserve')
+        $link = Join-Path $TestDrive ('dmassist-test-' + [guid]::NewGuid().ToString('N'))
+        try {
+            try { [void][System.IO.Directory]::CreateSymbolicLink($link, $target) }
+            catch {
+                try { $null = New-Item -ItemType Junction -Path $link -Target $target -ErrorAction Stop }
+                catch { Set-ItResult -Skipped -Because 'directory links cannot be created here'; return }
+            }
+            $fixture = [pscustomobject]@{
+                OwnershipParentPath = $TestDrive
+                OwnedDirectory = $link
+                Root = Join-Path $link 'vault'
+            }
+
+            { Get-TestOwnedVaultSnapshot -Fixture $fixture } | Should -Throw
+            [System.IO.File]::ReadAllText($sentinel) | Should -BeExactly 'preserve'
+        }
+        finally {
+            if ([System.IO.Directory]::Exists($link)) { [System.IO.Directory]::Delete($link) }
+        }
+    }
+
     It 'snapshots a fixture created under the default temporary parent' {
         $fixture = New-TestVaultFixture
         try {

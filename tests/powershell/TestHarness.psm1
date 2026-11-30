@@ -203,8 +203,13 @@ function Get-TestOwnedVaultSnapshot {
         -not [string]::Equals($actualVaultParent, $ownedDirectory, $comparison)) {
         throw [System.ArgumentException]::new('Snapshot target is not a uniquely owned test fixture.')
     }
-    if (-not [System.IO.Directory]::Exists($ownedDirectory) -or
-        -not [System.IO.Directory]::Exists($vaultRoot)) {
+    if (-not [System.IO.Directory]::Exists($ownedDirectory)) {
+        throw [System.ArgumentException]::new('Snapshot target fixture is unavailable.')
+    }
+    if (([System.IO.File]::GetAttributes($ownedDirectory) -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+        throw [System.ArgumentException]::new('Snapshot target fixture directory must not be a link.')
+    }
+    if (-not [System.IO.Directory]::Exists($vaultRoot)) {
         throw [System.ArgumentException]::new('Snapshot target fixture is unavailable.')
     }
 
