@@ -55,7 +55,7 @@ catch {
 
 $allowedFields = @('vaultRoot', 'callerPreflight', 'selectedGuidance', 'optionalGuidance', 'proposeProfile', 'mappingDecisions')
 if ($inputData -isnot [System.Collections.IDictionary] -or
-    @($inputData.Keys.Where({ $_ -cnotin $allowedFields })).Count -gt 0) {
+    @($inputData.get_Keys() | Where-Object { $_ -cnotin $allowedFields }).Count -gt 0) {
     New-InventoryEntryBlock 'INVALID_REQUEST' 'The JSON fields do not match the inventory input contract.' |
         ConvertTo-Json -Depth 40 -Compress
     exit 0

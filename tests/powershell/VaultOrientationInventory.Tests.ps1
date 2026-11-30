@@ -170,6 +170,27 @@ Describe 'Caller-confirmed inventory without an authorization test provider' {
         $outcome.inventoryReport | Should -BeNull
     }
 
+    It 'rejects a shadowing <Field> field with <Case> before preflight' -ForEach @(
+        @{ Field = 'Keys'; Case = 'an empty array'; Value = [object[]]@() }
+        @{ Field = 'Keys'; Case = 'null'; Value = $null }
+        @{ Field = 'keys'; Case = 'an allowed field name'; Value = [object[]]@('vaultRoot') }
+        @{ Field = 'KEYS'; Case = 'null'; Value = $null }
+    ) {
+        $inputData = [ordered]@{
+            vaultRoot = $fixture.Root
+            callerPreflight = [ordered]@{
+                vaultRoot = $fixture.Root
+                dependenciesReady = $true
+                vaultAuthorized = $false
+            }
+        }
+        $inputData[$Field] = $Value
+        $outcome = Invoke-TestInventoryEntryPoint -Json (ConvertTo-Json -InputObject $inputData -Depth 10 -Compress)
+
+        $outcome.result.completionCode | Should -BeExactly 'INVALID_REQUEST'
+        $outcome.inventoryReport | Should -BeNull
+    }
+
     It 'rejects malformed JSON as an invalid request' {
         $outcome = Invoke-TestInventoryEntryPoint -Json '{"vaultRoot":'
 
