@@ -84,6 +84,34 @@ Describe 'Test vault fixture ownership' {
 }
 
 Describe 'No-follow test vault snapshots' {
+    It 'snapshots a fixture created under the default temporary parent' {
+        $fixture = New-TestVaultFixture
+        try {
+            $snapshot = @(Get-TestOwnedVaultSnapshot -Fixture $fixture)
+
+            @($snapshot | Where-Object Kind -EQ 'file').Count | Should -BeGreaterThan 0
+        }
+        finally {
+            Remove-TestVaultFixture -Fixture $fixture
+        }
+    }
+
+    It 'accepts a fixture parent with a trailing directory separator' {
+        $parent = [System.IO.Path]::GetFullPath($TestDrive).TrimEnd(
+            [System.IO.Path]::DirectorySeparatorChar,
+            [System.IO.Path]::AltDirectorySeparatorChar
+        ) + [System.IO.Path]::DirectorySeparatorChar
+        $fixture = New-TestVaultFixture -ParentPath $parent
+        try {
+            $snapshot = @(Get-TestOwnedVaultSnapshot -Fixture $fixture)
+
+            @($snapshot | Where-Object Kind -EQ 'file').Count | Should -BeGreaterThan 0
+        }
+        finally {
+            Remove-TestVaultFixture -Fixture $fixture
+        }
+    }
+
     It 'captures outside directory-link metadata without following the link' {
         $fixture = New-TestVaultFixture -ParentPath $TestDrive
         try {

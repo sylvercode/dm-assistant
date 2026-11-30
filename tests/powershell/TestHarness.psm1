@@ -187,6 +187,14 @@ function Get-TestOwnedVaultSnapshot {
     $vaultRoot = [System.IO.Path]::GetFullPath([string]$Fixture.Root)
     $actualParent = [System.IO.Path]::GetFullPath([System.IO.Path]::GetDirectoryName($ownedDirectory))
     $actualVaultParent = [System.IO.Path]::GetFullPath([System.IO.Path]::GetDirectoryName($vaultRoot))
+    $parentRoot = [System.IO.Path]::GetPathRoot($ownershipParent)
+    if ($ownershipParent.Length -gt $parentRoot.Length) {
+        $ownershipParent = $ownershipParent.TrimEnd([System.IO.Path]::DirectorySeparatorChar, [System.IO.Path]::AltDirectorySeparatorChar)
+    }
+    $actualRoot = [System.IO.Path]::GetPathRoot($actualParent)
+    if ($actualParent.Length -gt $actualRoot.Length) {
+        $actualParent = $actualParent.TrimEnd([System.IO.Path]::DirectorySeparatorChar, [System.IO.Path]::AltDirectorySeparatorChar)
+    }
     $comparison = if ($IsWindows) { [System.StringComparison]::OrdinalIgnoreCase } else { [System.StringComparison]::Ordinal }
     $ownedName = [System.IO.Path]::GetFileName($ownedDirectory)
 
