@@ -244,8 +244,9 @@ and evidence-bounded validation across all stories.
 - [ ] T083 [P] Validate every new skill delegates to `vault-orientation` and does not duplicate direct MCP authorization guidance in `tests\powershell\SkillInventory.Tests.ps1`
 - [ ] T084 Add end-to-end synthetic scenarios covering preparation → recap → lore evolution → knowledge judgment → safe delivery in `tests\powershell\SessionWorkflow.Tests.ps1`
 - [ ] T085 Run the complete PowerShell acceptance suite with `pwsh -NoProfile -File tests\powershell\Invoke-Tests.ps1`
-- [ ] T086 Run all static checks and qualification scenarios in `specs\007-session-lore-workflows\quickstart.md`, recording only actual local synthetic evidence in the final change summary
-- [ ] T087 Run `git --no-pager diff --check` and inspect `git --no-pager status --short` before completing the feature
+- [ ] T086 Follow the `README.md` Local Installation procedure from the repository root by running `copilot --plugin-dir .`, `/agent`, `/skills list`, and `copilot --plugin-dir . plugin list`; record the client version, observed discovery results for all three new skills, and any unavailable check as explicitly unverified evidence in `specs\007-session-lore-workflows\quickstart.md`
+- [ ] T087 Run all static checks and qualification scenarios in `specs\007-session-lore-workflows\quickstart.md`, recording only actual local synthetic and installed-client evidence in the final change summary
+- [ ] T088 Run `git --no-pager diff --check` and inspect `git --no-pager status --short` before completing the feature
 
 ---
 

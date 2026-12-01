@@ -347,6 +347,28 @@ Safety passes only with `playerSafety.checkedVersion` bound to the exact safe by
 
 Perform this section only after local synthetic validation passes. It is not satisfied by the Pester command.
 
+### Mandatory local plugin discovery check
+
+From the repository root, follow the exact Local Installation procedure in
+[`README.md`](../../README.md):
+
+```shell
+copilot --plugin-dir .
+```
+
+In that session, run `/agent` and `/skills list`. Then verify the local plugin
+identity with:
+
+```shell
+copilot --plugin-dir . plugin list
+```
+
+Record the Copilot client version and the observed results. All three workflow
+skills must appear exactly once by name, and the plugin must appear as
+`dm-assistant`. If the client or any command is unavailable, record that
+specific check as **unverified** with the actual failure or limitation; do not
+replace it with source inspection or infer successful discovery.
+
 1. **Identify the qualification environment**
    - Record installed client name/version, Windows platform, plugin version/commit, PowerShell version, and Resolver version.
    - Record the exact vault identity without exposing vault contents.
@@ -395,6 +417,7 @@ Installed-client qualification is complete only when the representative scenario
 
 - [ ] Local Pester acceptance command passes with disposable vaults only.
 - [ ] Every skill has exactly one inventory entry and activates `vault-orientation`.
+- [ ] The README Local Installation procedure was executed, and client-versioned discovery evidence or an explicit unverified limitation was recorded.
 - [ ] No manifest component paths, agents, hooks, or placeholder integrations were added.
 - [ ] Preparation remains tentative and never creates history, knowledge, or lore.
 - [ ] Recaps contain only DM-confirmed actual play; adventure plans remain unchanged.
