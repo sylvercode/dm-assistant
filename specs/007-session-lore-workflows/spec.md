@@ -8,6 +8,13 @@
 
 **Input**: User description: "Specify the end-to-end session and lore workflows for issue https://github.com/sylvercode/dm-assistant/issues/9."
 
+## Clarifications
+
+### Session 2026-11-30
+
+- Q: When a lore evolution could plausibly belong to more than one session, what should the workflow do? → A: Stop that evolution entry and ask the DM to select one applicable session or confirm that no session applies.
+- Q: When a request contains several deliverables and one is blocked by clarification or approval, how should the workflow handle the unblocked deliverables? → A: Complete safe unblocked deliverables, while leaving blocked campaign changes unapplied.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Prepare a Session without Creating History (Priority: P1)
@@ -204,15 +211,21 @@ fail while only major or continuity-sensitive changes require preview approval.
 6. **Given** a proposed change targets content outside the authorized vault,
    **When** the target is evaluated,
    **Then** the workflow rejects the operation before any content is changed.
+7. **Given** a request combines a safe recap draft with a continuity change
+   awaiting DM clarification or approval,
+   **When** the safe draft can be completed without applying the blocked change,
+   **Then** the workflow delivers the safe draft, identifies it as partial
+   completion, and leaves the blocked change unapplied until resolved.
 
 ### Edge Cases
 
 - A session begins from a preparation note and later becomes a recap note; unused
   preparation must remain distinguishable from recorded outcomes in the same
   document.
-- Several sessions could match a lore change; the workflow does not choose a
-  session link without sufficient evidence and asks the DM when the applicable
-  session matters.
+- Several sessions could match a lore change; the workflow leaves that evolution
+  entry unapplied and asks the DM to select one applicable session or explicitly
+  confirm that no session applies. It does not record the entry with candidates
+  or proceed without that decision.
 - A lore evolution restates only a future intent; it remains preparation until
   the DM confirms the state changed.
 - A DM requests a group-wide knowledge update while naming an exception in
@@ -268,7 +281,9 @@ fail while only major or continuity-sensitive changes require preview approval.
   session record or lore evolution instead.
 - **FR-011**: Lore evolution MUST preserve the prior lore context, describe the
   established new state, and link an applicable session when a session is the
-  relevant source of the event.
+  relevant source of the event. If more than one session could apply, the
+  evolution entry MUST remain unapplied until the DM selects one session or
+  explicitly confirms that no session applies.
 - **FR-012**: Lore changes outside a session MUST be recordable without a session
   reference, and the workflow MUST NOT fabricate one.
 - **FR-013**: The workflow MUST apply explicit DM judgments to the named
@@ -287,9 +302,9 @@ fail while only major or continuity-sensitive changes require preview approval.
   handout or read-aloud boundary and MUST remove DM-only facts, revealing links,
   secret embeds, and metadata immediately before delivery.
 - **FR-018**: A player-safe handout MAY state a rumor or mistaken belief that the
-  characters know, but MUST NOT expose its underlying DM-only truth unless the DM
-  explicitly approves changing the handout's intended scope to include that
-  knowledge.
+  characters know, but MUST NOT expose its underlying DM-only truth. If the DM
+  decides the characters should learn the truth, the knowledge judgment MUST be
+  established separately before that truth can become player-facing material.
 - **FR-019**: Proposals that affect multiple notes, delete existing content,
   reorganize notes, or change actual play, established lore, or continuity MUST
   include a scoped preview and MUST wait for explicit DM approval before being
@@ -308,6 +323,9 @@ fail while only major or continuity-sensitive changes require preview approval.
 - **FR-024**: The initial workflow MUST support one campaign and group per vault;
   it MUST NOT silently combine knowledge, history, or outcomes from another
   campaign.
+- **FR-025**: When a multi-deliverable request is partially blocked by
+  clarification or approval, the workflow MUST complete and clearly label safe
+  unblocked deliverables while leaving blocked campaign changes unapplied.
 
 ### Key Entities
 
@@ -341,6 +359,8 @@ fail while only major or continuity-sensitive changes require preview approval.
 - **SC-003**: In 100% of lore-evolution fixtures, prior context remains present,
   the new state is identifiable, applicable session links are retained, and no
   session reference is invented for an event without an applicable session.
+  When several sessions could apply, the evolution remains unapplied until the
+  DM selects one or explicitly confirms that none applies.
 - **SC-004**: In 100% of knowledge-judgment fixtures, the requested character or
   group subjects are changed, all named exceptions are preserved, and no
   evidence log or session link is required.
@@ -362,6 +382,9 @@ fail while only major or continuity-sensitive changes require preview approval.
   contradicting the campaign safeguards.
 - **SC-010**: In 100% of approval-validation fixtures, a changed proposal is not
   applied under approval previously granted to different content or scope.
+- **SC-011**: In 100% of partially blocked multi-deliverable fixtures, every safe
+  unblocked deliverable is identified as available and every blocked campaign
+  change remains unapplied.
 
 ## Assumptions
 
