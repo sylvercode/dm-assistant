@@ -201,8 +201,9 @@ future session but does not make the session occur.
 - May later be referenced by a `Session Record`, where each retained preparation
   item is classified as `used` or `unused`.
 - Consumes, but never mutates, lore and knowledge facts.
-- May produce a safe page-local proposal requiring no redundant approval only
-  when the exception's conditions are met.
+- May produce a single, clearly requested preparation-note create/edit that is
+  previewed but may omit redundant approval only when it is unambiguously
+  preparation-only and page-local, with no continuity impact.
 
 ### Validation rules
 
@@ -389,7 +390,6 @@ decision and need not reference a session or evidence trail.
 | `knowledge_status` | Required | `known`, `rumor`, `mistaken-belief`, or `does-not-know`, as applicable. |
 | `underlying_truth_ref` | Conditional | DM-facing reference required for a rumor or mistaken belief when an underlying truth is known. |
 | `authority` | Required | Always `dm-explicit` for this entity. |
-| `session_id` | Optional | Provenance only when explicitly supplied; never required and never inferred. |
 | `effective_at` | Optional | Explicit effective point in campaign time/order. It must not be inferred from a session candidate. |
 | `state` | Required | Lifecycle state. |
 
@@ -397,7 +397,8 @@ decision and need not reference a session or evidence trail.
 
 - Produces one or more `Knowledge Entry` changes, including group entries and
   exceptions.
-- May reference a lore fact or `Session Record`, but neither is required.
+- May reference a lore fact, but neither lore evidence nor a session is
+  required. Session records do not establish knowledge-judgment provenance.
 - May change the status of existing entries without an evidence log.
 - May inform `Player-Facing Deliverable` only through current character/group
   knowledge and a separate delivery decision.
@@ -417,6 +418,8 @@ decision and need not reference a session or evidence trail.
    knowledge; several people sharing one character still address one character
    entry.
 7. Knowledge changes require preview and approval.
+8. A knowledge judgment carries no `session_id` or session-provenance field.
+   Its validity comes from the explicit DM judgment and resolved subjects.
 
 ### Lifecycle
 
@@ -595,26 +598,47 @@ needed by the resolution follows its normal approval lifecycle.
 ### Identity
 
 A `Player-Facing Deliverable` is identified by `deliverable_id` and one intended
-audience. It is a bounded handout or read-aloud selection, not a campaign source
-record.
+audience. It is a separate, read-only handout or read-aloud deliverable, not a
+campaign source record and not a side effect of another deliverable's write.
 
 ### Fields
 
 | Field | Status | Definition |
 |---|---|---|
-| `deliverable_id` | Required | Request-local deliverable identity. |
+| `deliverableId` | Required | Request-local deliverable identity and the public camelCase representation of `deliverable_id`. |
 | `authorized_context` | Required | Scope of its campaign sources. |
-| `deliverable_kind` | Required | `handout` or `read-aloud`. |
+| `kind` | Required | Exact public kind: `handout` or `read-aloud`. |
 | `audience` | Required | Explicit player, character set, group, or public boundary. |
-| `intended_boundary` | Required | Exact source boundary approved for player use. |
+| `intendedBoundary` | Required | Exact source boundary approved for player use. |
 | `draft_content` | Required | Candidate content before final filtering. |
-| `safe_content` | Conditional | Required for `ready-for-delivery`; exact filtered content. |
-| `source_refs` | Required | Versioned inputs from which the candidate was derived. |
-| `knowledge_basis` | Conditional | Required when content depends on what characters currently know. |
+| `safeContent` | Conditional | Required for `ready-for-delivery`; exact filtered bytes/content delivered to players. |
+| `sourceRefs` | Required | Versioned inputs from which the candidate was derived. |
+| `knowledgeBasis` | Conditional | Required when content depends on what characters currently know. |
 | `safety_findings` | Required | Detected DM-only facts, revealing links, secret embeds, metadata, and surrounding commentary. |
 | `filter_decisions` | Required | `exclude`, `block`, or `retain` for each finding. |
-| `safety_version` | Required before delivery | Identity/digest binding safety evaluation to the exact `safe_content`. |
+| `safetyVersion` | Required before delivery | Identity/digest binding safety evaluation to the exact `safeContent`. |
 | `state` | Required | Lifecycle state. |
+
+The public player-facing artifact uses the exact camelCase fields
+`deliverableId`, `audience`, `intendedBoundary`, `kind`, `sourceRefs`,
+`knowledgeBasis`, `safeContent`, and `safetyVersion`; an optional basis is
+represented as absent, not inferred. Its operation has no campaign `Change
+Target` and never persists this read-only content as a consequence of delivery.
+
+Final delivery also includes a `playerSafety` evidence record with exactly:
+
+```json
+{
+  "kind": "handout | read-aloud",
+  "sourceBoundary": "intendedBoundary identity",
+  "checkedVersion": "sha256:<hex>",
+  "passed": true
+}
+```
+
+`playerSafety.checkedVersion` is the final `safetyVersion` bound to the exact
+`safeContent`; a read-only draft without this passing final evidence is
+unavailable for player delivery.
 
 ### Relationships
 
@@ -632,12 +656,15 @@ record.
    metadata, hidden content, and surrounding DM commentary must be excluded or
    cause blocking.
 3. A read-aloud output contains only the approved passage.
-4. Any content change after safety evaluation invalidates `safety_version` and
-   requires a new final check.
+4. Any content change after safety evaluation invalidates `safetyVersion` and
+   requires a new final check. Any boundary change likewise invalidates
+   `playerSafety`.
 5. The safety check is based on final content, not source formatting or the fact
    that content was hidden/collapsed in its source.
 6. Truth may become player-facing only after a separate `Knowledge Judgment` and
    an explicit delivery boundary.
+7. The deliverable is read-only and cannot be reported `applied`; a safe result
+   is reported `available`, or `blocked` when final safety cannot be proven.
 
 ### Lifecycle
 
@@ -669,7 +696,7 @@ A `Change Target` is identified within an operation by
 | `change_kind` | Required | `create`, `edit`, `delete`, `move`, or `restructure`. |
 | `content_scope` | Required | `page-local`, `multi-section`, or `whole-note`. |
 | `continuity_impact` | Required | `none`, `actual-play`, `established-lore`, `knowledge`, or other `continuity`. |
-| `apply_result` | Conditional | `pending`, `applied`, `unchanged`, `failed`, or `remaining`. |
+| `apply_result` | Conditional | Exact runtime target state: `applied`, `unchanged`, `failed`, or `remaining`; populated only after the target reaches an apply/stop result. |
 
 ### Validation rules
 
@@ -678,13 +705,20 @@ A `Change Target` is identified within an operation by
 3. A target is in a consequential preview when it affects multiple notes,
    deletes/moves/restructures content, or changes actual play, lore, knowledge,
    or continuity.
-4. Clearly requested single-note, preparation-only page-local edits with no
-   continuity impact may use the page-local exception.
+4. Approval may be omitted only for one explicit preparation-note create/edit
+   that is clearly requested, preparation-only, page-local, and unambiguously
+   has no continuity impact. Preview remains mandatory. A mixed target set,
+   uncertain classification, broader scope, or any possible continuity impact
+   requires approval.
 5. A target changed after preview requires a fresh preparation and preview.
 
 ### Lifecycle
 
 `proposed -> previewed -> approved -> applied | unchanged | failed | remaining`
+
+The narrow preparation-note exception follows
+`previewed -> approval-exempt -> applied | unchanged | failed | remaining`;
+it never omits `previewed`.
 
 ---
 
@@ -710,7 +744,7 @@ A `Change Preview` is identified by `preview_id` and belongs to one
 | `requested_scope` | Required | Explicit scope and intended outcome. |
 | `consumed_inputs` | Required | Exact immutable source versions. |
 | `uncertainties_and_conflicts` | Required | Relevant uncertainty/contradiction information; may be explicit `none`. |
-| `requires_approval` | Required | Policy result. It is registered by operation kind and cannot be downgraded by request data for fact-changing operations. |
+| `requires_approval` | Required | Policy result. It may be false only when the target set is exactly one qualifying preparation-note create/edit; uncertain, mixed, or broader requests cannot downgrade approval. |
 | `preview_digest` | Required | Digest over operation, context, targets, content, reason/outcome, consumed inputs, and runtime identity/binding as applicable. |
 | `state` | Required | Lifecycle state. |
 
@@ -731,27 +765,30 @@ An `Approval` is an explicit later DM decision attached to exactly one
 
 ### Validation rules
 
-1. Preview is mandatory for actual-play, established-lore, knowledge,
-   multi-note, destructive, restructuring, or continuity-changing proposals.
-2. Preview is not redundantly required for a clearly requested, single-note,
-   preparation-only page-local edit with no continuity impact.
-3. Approval must occur in a later DM message/decision boundary than preview
+1. Every proposed write requires an immutable preview, including clearly
+   requested preparation-note creates and edits.
+2. Approval must be present for every proposed write except one explicit
+   preparation-note create/edit that is clearly requested, preparation-only,
+   page-local, and unambiguously non-continuity-changing.
+3. Any uncertain, mixed, multi-target, broader, destructive, actual-play,
+   established-lore, knowledge, or continuity-changing effect requires approval.
+4. Approval must occur in a later DM message/decision boundary than preview
    creation.
-4. Approval binds to all target identities, content, consumed versions, reasons,
+5. Approval binds to all target identities, content, consumed versions, reasons,
    intended outcome, operation type, and runtime identity.
-5. Any change to affected notes, proposed content, source/reason, scope, intended
+6. Any change to affected notes, proposed content, source/reason, scope, intended
    outcome, operation, or consumed version invalidates the approval and requires
    a new preview.
-6. Applying with no approval, an approval for another digest, or stale inputs is
+7. Applying with no required approval, an approval for another digest, or stale inputs is
    rejected before writes.
-7. A single approval may cover several targets in one preview, but per-target
+8. A single approval may cover several targets in one preview, but per-target
    application remains reportable.
 
 ### Lifecycle
 
 Preview:
 
-`candidate -> prepared -> previewed -> invalidated | approved | rejected`
+`candidate -> prepared -> previewed -> invalidated | approved | approval-exempt | rejected`
 
 Approval:
 
@@ -774,7 +811,7 @@ this lifecycle as follows:
 |---|---|---|
 | `prepare` | `candidate -> prepared` | No campaign-content write. It may return a safe in-memory draft. |
 | `preview` | `prepared -> previewed` | No campaign-content write. |
-| `apply` | approved proposal -> per-target `applied`, `unchanged`, `failed`, or `remaining` | Only exact approved, fresh, contained targets. The page-local preparation exception changes whether approval is required; it does not change the fact that `prepare` is read-only. |
+| `apply` | approved or narrowly approval-exempt proposal -> per-target `applied`, `unchanged`, `failed`, or `remaining` | Only exact previewed, fresh, contained targets. The narrow preparation-note exception can omit approval, not preview, and does not change the fact that `prepare` is read-only. |
 
 The stage names are contract bindings; they do not prescribe a programming
 language or process boundary.
@@ -795,7 +832,7 @@ language or process boundary.
 |---|---|---|
 | `workflow_request_id` | Required | Unique request identity. |
 | `authorized_context` | Required | Exact vault/campaign/group scope once preflight is ready. |
-| `requested_deliverables` | Required | One or more typed `Deliverable Request` values. |
+| `requested_deliverables` | Required | One or more typed `Deliverable Request` values, each with a unique `deliverable_id` and explicit dependency IDs. |
 | `request_text_or_intent` | Required | User's requested outcome without inferred additional authority. |
 | `preflight_snapshot` | Required | Exact dependency and authorization results evaluated for this request. |
 | `consumed_inputs` | Conditional | Required once note access occurs. |
@@ -810,9 +847,17 @@ language or process boundary.
 | `deliverable_id` | Required | Unique within the workflow request. |
 | `deliverable_kind` | Required | `preparation`, `recap-draft`, `session-record-change`, `lore-evolution`, `knowledge-judgment`, `contradiction-report`, `player-handout`, `read-aloud`, or another explicitly contracted kind. |
 | `intent_scope` | Required | Exact local subject and desired result. |
-| `dependencies` | Optional | Other deliverables that must complete first; dependencies must be explicit. |
+| `dependencies` | Required | Ordered `deliverable_id` values that must reach an acceptable terminal state first; use an empty array when none. Never inferred and always cycle-free. |
+| `operation_id` | Required | Identity of the independent Feature 003 prepare/preview/apply operation for this deliverable. Operations are not shared or substituted across deliverables. |
 | `requires_campaign_write` | Required | Whether this deliverable proposes persistent campaign-content change. |
 | `state` | Required | `pending`, `running`, `blocked`, `available`, `applied`, `unchanged`, `failed`, or `not-attempted`. |
+
+One `WorkflowRequest` orchestrates the requested deliverables but does not make
+them one atomic operation. Each deliverable maps to one independently prepared,
+previewed, approved if required, and applied Feature 003 operation. Dependency
+failure blocks only dependent deliverables; independent deliverables may still
+complete. Read-only player-facing output is its own deliverable and operation,
+not a variant of a campaign write.
 
 ### Workflow Result
 
@@ -826,15 +871,17 @@ language or process boundary.
 |---|---|---|
 | `workflow_request_id` | Required | Matching request. |
 | `overall_status` | Required | `complete`, `partially completed`, or `blocked`, matching the public workflow result. |
-| `deliverable_results` | Required | One result per requested deliverable. |
-| `applied_targets` | Required | Targets whose writes completed. |
-| `unchanged_targets` | Required | Targets correctly resulting in no change. |
-| `failed_targets` | Required | Targets whose apply failed. |
-| `remaining_targets` | Required | Targets not attempted after stop-on-first-failure or left blocked. |
-| `blocked_changes` | Required | Campaign changes left unapplied due to clarification, approval, stale state, containment, or conflict. |
-| `safe_available_outputs` | Required | Safe unblocked drafts/results available to the DM, clearly labeled. |
-| `failures_or_setup` | Required | Actionable dependency/setup, validation, or operation failures; may be empty. |
+| `deliverables` | Required | One result per requested deliverable, in request order. |
+| `operation_results` | Required | One independent Feature 003 wire result plus normalized `targetStates` adapter per attempted or terminally blocked operation deliverable, including read-only `player.delivery`. |
+| `blocked_items` | Required | Campaign changes or deliverables left unapplied or unavailable due to clarification, approval, stale state, containment, or conflict. |
+| `conflicts` | Required | Deterministic source, target, and approval conflicts. |
 | `partial_label` | Conditional | Required when `overall_status = partially completed`; identifies which deliverables are available and which changes remain blocked. |
+
+Target outcomes are represented inside each operation result's
+`changedTargets` and `unchangedTargets` arrays. Runtime target state is exactly
+`applied`, `unchanged`, `failed`, or `remaining`. Player-safety evidence belongs
+to the corresponding player-delivery deliverable result, not to a separate
+top-level array.
 
 ### Deliverable Result
 
@@ -842,10 +889,11 @@ language or process boundary.
 |---|---|---|
 | `deliverable_id` | Required | Matching requested deliverable. |
 | `status` | Required | `available`, `applied`, `unchanged`, `blocked`, `failed`, or `not-attempted`, matching the public workflow result. |
-| `artifact_or_summary` | Conditional | Required for available/applied results. |
+| `artifact_or_summary` | Conditional | Required for available/applied results and for an unchanged result when a summary is needed to explain no change. |
+| `playerSafety` | Conditional | Required for a successfully available player-facing result; exact final evidence `{ kind, sourceBoundary, checkedVersion, passed: true }`. |
 | `block_reason` | Conditional | Required for `blocked`; identifies clarification, approval, freshness, contradiction, authorization, or dependency. |
-| `operation_id` | Optional | Staged operation, when this deliverable creates a proposal. |
-| `is_partial_completion` | Required | True when safe output is available while another requested deliverable remains blocked. |
+| `operation_id` | Required | Matching independent Feature 003 operation named by the request. |
+| `is_partial_completion` | Required | True when this deliverable has an `available`, `applied`, or `unchanged` result and another requested deliverable is blocked or otherwise not applied. |
 
 ### Validation rules
 
@@ -853,8 +901,8 @@ language or process boundary.
 2. A request blocked before note access has workflow `overall_status = blocked`,
    runtime `completionStatus = not completed`, and no consumed inputs or campaign
    changes.
-3. Safe, unblocked deliverables may complete as drafts/results while blocked
-   campaign changes remain unapplied.
+3. Safe, independent deliverables may complete as drafts/results while blocked
+   or unapproved campaign changes remain unapplied.
 4. Partial completion must be explicit at both workflow and deliverable level;
    it must never be reported as full success.
 5. A blocked deliverable cannot be reported `applied`; a delivered draft is
@@ -866,6 +914,16 @@ language or process boundary.
    a new approval.
 8. Result labels may not imply persistence for in-memory player-facing or recap
    drafts.
+9. Runtime target state uses exactly `applied`, `unchanged`, `failed`, or
+   `remaining`. Deliverable state uses exactly `available`, `applied`,
+   `unchanged`, `blocked`, `failed`, or `not-attempted` at terminal
+   aggregation. The two state domains must not be collapsed.
+10. `complete` means every requested deliverable is `available`, `applied`, or
+    `unchanged`.
+    `partially completed` means at least one deliverable is `available`,
+    `applied`, or `unchanged` and another is blocked or otherwise not applied,
+    including `failed` or `not-attempted`. `blocked` means no deliverable has an
+    available, applied, or unchanged outcome.
 
 ### Request lifecycle
 
@@ -879,8 +937,8 @@ language or process boundary.
 
 ### Partial-completion transition
 
-`one or more deliverables available/applied/unchanged` plus
-`one or more deliverables blocked` becomes:
+`one or more deliverables available/applied/unchanged` plus one or more
+deliverables `blocked`, `failed`, or `not-attempted` (not applied) becomes:
 
 `WorkflowResult.overall_status = partially completed`
 

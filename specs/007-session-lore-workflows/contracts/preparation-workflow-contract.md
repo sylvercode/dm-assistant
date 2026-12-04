@@ -13,10 +13,10 @@ the `session-preparation` skill. It produces tentative material only.
 | Operation ID | `session.prepare` |
 | Modes | `preview`, `apply` internally; public entry point additionally provides read-only `prepare` |
 | Fact changing | `false` |
-| Change kind | `create` or `edit`, limited to one explicitly supplied preparation target when page-local-safe |
+| Change kind | Draft-only `prepare` with zero targets, or exactly one `preparation-note` `create` or `edit` at `preview`/`apply` |
 | Required campaign/group | `true` |
 | Target identities | Exactly `preparation-note` when a target is supplied |
-| Approval | Not required for one clearly requested preparation-only single-note edit/create. Required by shared runtime rules for multi-target or broader change. |
+| Approval | Omitted only when the complete single-target approval exception below is true; otherwise required. Every write still requires preview. |
 
 The script must not use this operation for a target outside the preparation
 boundary or for content that records what happened, changes knowledge, or
@@ -24,26 +24,42 @@ establishes/challenges world facts. Such a request is `INVALID_REQUEST` (or a
 separate workflow must be selected) even if arbitrary Markdown resembles
 preparation.
 
-## Prepare request
+## Aggregate deliverables
 
-Exact top-level allowlist:
+The exact `WorkflowRequest` envelope is the common contract. This workflow may
+contain at most one `session.prepare` deliverable and zero or more independent
+`player.delivery` deliverables. Its draft-only preparation record is:
+
+```json
+{
+  "deliverableId": "unique preparation identity",
+  "kind": "preparation",
+  "dependencies": [],
+  "requiresCampaignWrite": false,
+  "operation": "session.prepare",
+  "request": {}
+}
+```
+
+`requiresCampaignWrite` is `false` only when `targets` is `[]`; it is `true`
+when the aggregate contains the one explicit preparation-note write intent,
+including at its read-only `prepare` and `preview` stages. Although a
+draft-only request has no target, `operation` remains `session.prepare`
+because its draft preparation and input validation are bound by that operation.
+
+The exact `request` allowlist at prepare is:
 
 ```text
-vaultRoot
-callerPreflight
-campaignGroup
-operation
 session
 sources
 targets
 audience
 ```
 
-Additional record rules:
+Payload record rules:
 
 | Field | Shape |
 | --- | --- |
-| `operation` | Exact string `session.prepare`. |
 | `session` | Exact `{ identity, label }`; both non-empty strings. `identity` is explicit and stable for this request, not a guessed filename/date. |
 | `sources` | Ordered array of exact source records `{ identity, path, role }`. |
 | `targets` | `[]` for draft-only work, or one exact `{ identity: "preparation-note", path }`. |
@@ -62,7 +78,7 @@ common contract still apply; preparing a draft does not prove it is safe.
 
 ## Preview and apply additions
 
-Preview and apply use the unchanged prepare fields and additionally require:
+Preview and apply use the unchanged prepare payload and additionally require:
 
 | Field | Shape |
 | --- | --- |
@@ -79,24 +95,56 @@ non-empty. `characterKnowledge` is an array of exact
 
 Apply additionally follows the common `previewId` and approval fields. No
 preparation operation accepts `approvedPreviewId` at prepare or preview.
+There is no zero-target preview or apply and no multi-target preparation
+operation. If one draft-only prepare request later becomes a write request,
+restart prepare with the one explicit target. More than one target is
+`INVALID_REQUEST`; split it into independently requested workflows rather
+than combining target identities or sharing approval.
+
+### Exact preview and approval predicate
+
+Preview is mandatory before every `preparation-note` create or edit. At apply,
+`approvedPreviewId` may be omitted if and only if all of these conditions are
+true:
+
+1. `targets` contains exactly one `{ identity: "preparation-note", path }`;
+2. the change is an explicitly requested `create` or `edit`, not deletion,
+   reorganization, conversion, synchronization, or a parent/directory change;
+3. the complete proposed effect is clear and known to remain preparation only;
+   it records no confirmed outcome, session history, character/group knowledge,
+   lore truth, adventure-plan change, or other continuity effect; and
+4. the target boundary, existing state, replacement, and source role are
+   unambiguous under the exact preview.
+
+All four conditions are conjunctive. If target count is zero or greater than
+one, the effect is uncertain or broader, the target is not an exact
+preparation-note, or any condition may be affected by context, omission of
+approval is invalid and `CONFIRMATION_REQUIRED` applies. Broader or uncertain
+fact-changing work must be submitted to the separately registered recap,
+knowledge, or lore operation and receive its own preview and approval; it
+cannot be made approval-free by calling it preparation.
 
 ## Preparation result
 
-On a successful prepare, `workflowResult.preparation` is:
+On a successful prepare, the one deliverable adds:
 
 ```json
 {
-  "preparationId": "sha256:<hex>",
-  "contextInputs": [],
-  "session": {
-    "identity": "...",
-    "label": "..."
-  },
-  "sourceSummary": [],
-  "uncertainty": [],
-  "suggestedDraft": {
-    "status": "tentative",
-    "sections": []
+  "status": "available",
+  "message": "...",
+  "preparation": {
+    "preparationId": "sha256:<hex>",
+    "contextInputs": [],
+    "session": {
+      "identity": "...",
+      "label": "..."
+    },
+    "sourceSummary": [],
+    "uncertainty": [],
+    "suggestedDraft": {
+      "status": "tentative",
+      "sections": []
+    }
   }
 }
 ```

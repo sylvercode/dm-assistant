@@ -116,7 +116,11 @@ Expected result: no new component-path fields, agents, hooks, or placeholder int
 
 ## Staged validation sequence
 
-Each command reads one UTF-8 JSON request at a time and selects the transport action with `-Action prepare`, `-Action preview`, or `-Action apply`. The actions below refer to contract stages, not shell command construction. Use the exact public allowlists, operation fields, and result shapes in the linked contracts.
+Validate the shared runtime before workflow-specific behavior. In particular, first qualify the closed aggregate request/result envelope, independent operation construction, exact preflight ordering, version binding, preview binding, approval policy, deterministic target application, player-delivery operation, and aggregate status calculation. Only after those shared checks pass should the preparation, recap, knowledge, lore, and installed-client scenarios be exercised.
+
+Each command reads one UTF-8 `WorkflowRequest` and selects the transport action with `-Action prepare`, `-Action preview`, or `-Action apply`. `deliverables` may contain several requests, but the aggregate is orchestration data, not one campaign operation. Each write deliverable maps to one independent operation with its own inputs, `preparationId`, preview, approval when required, target order, and result. Declared dependencies may order deliverables but never transfer versions, approval, provenance, or completion state. A read-only player-delivery deliverable maps to its own `player.delivery` operation and has no campaign target, `preparationId`, or write preview/approval.
+
+The actions below refer to contract stages, not shell command construction. Use the exact public allowlists, operation fields, and result shapes in the linked contracts. Every stage returns one `workflowResult` with one ordered result per requested deliverable and one independent `operationResults` record per attempted or terminally blocked operation.
 
 ### Common preflight
 
@@ -151,16 +155,22 @@ Contract: [Session Preparation Workflow Contract](contracts/preparation-workflow
 1. `prepare` with the complete selected source set and one explicit
    `preparation-note` target.
 2. `preview` with the unchanged `preparationId` and exact `proposedContent`.
-3. Obtain explicit DM approval in a later decision boundary.
-4. `apply` with the regenerated exact `previewId` and matching `approvedPreviewId`.
-5. Expect only the approved `preparation-note` target to change.
+3. Obtain explicit DM approval in a later decision boundary unless the exact
+   narrow exception below applies.
+4. `apply` with the regenerated exact `previewId` and matching
+   `approvedPreviewId`; omit `approvedPreviewId` only for that exact exception.
+5. Expect only the reviewed `preparation-note` target to be `applied` or
+   `unchanged`.
 
-The single-note, clearly requested, preparation-only page-local exception may
-omit redundant preview approval only when it has no actual-play,
-established-lore, knowledge, multi-note, destructive, restructuring, or other
-continuity impact. The `prepare` stage is still read-only; the exception applies
-only at `apply`. A request involving several notes is represented as separate
-explicit operations, not as a multi-target `session.prepare` request.
+Every write, including the exception, requires `preview`; a direct prepare-to-
+apply transition is invalid. Only at `apply` may approval be omitted, and only
+for exactly one explicitly requested `preparation-note` `create` or `edit` that
+is unambiguously preparation-only, page-local, and non-continuity-changing.
+Any uncertain, mixed, multi-target, destructive, restructuring, actual-play,
+established-lore, knowledge, adventure-plan, or other continuity impact
+requires later explicit DM approval. `session.prepare` accepts zero or one
+target; several notes must be separate deliverables/workflows, not one
+multi-target preparation operation.
 
 Never validate preparation by observing a history, knowledge, lore, or adventure-plan change; those are all invalid outcomes.
 
@@ -175,7 +185,7 @@ Contract: [Session Recap Workflow Contract](contracts/recap-workflow-contract.md
 5. `apply` with matching `preparationId`, `proposedContent`, `previewId`, and `approvedPreviewId`.
 6. Expect the one reviewed `session-record` target to be `applied` or `unchanged`; recaps always require approval.
 
-A recap operation cannot carry knowledge or lore consequences into the write. Those require separate `knowledge.judgment` or `lore.evolution` operations.
+A recap operation cannot carry knowledge or lore consequences into the write. Those consequences require separate `knowledge.judgment` or `lore.evolution` deliverables and independent operations, even in the same aggregate request. A player handout or read-aloud is another independent `player.delivery` deliverable, never a side effect of the recap.
 
 ### 3. DM knowledge judgment
 
@@ -188,7 +198,7 @@ Contract: [Knowledge and Lore Evolution Workflow Contract](contracts/knowledge-l
 5. `apply` with the exact approved preview.
 6. Verify only named subjects changed, exceptions remained explicit, and any underlying truth reference stayed DM-facing.
 
-For rumor or mistaken belief, the player-safe view may contain the belief but must not expose the underlying truth, revealing link, or DM explanation.
+For rumor or mistaken belief, the player-safe view may contain the belief but must not expose the underlying truth, revealing link, or DM explanation. If lore, knowledge, and player delivery are all requested, represent them as separate deliverables and separate operation results; none shares approval or completion state with another.
 
 ### 4. Lore evolution
 
@@ -205,6 +215,40 @@ Contract: [Knowledge and Lore Evolution Workflow Contract](contracts/knowledge-l
 
 If multiple sessions might apply, stop before preview/apply until the DM selects one or explicitly confirms none. Do not persist candidate session links.
 
+### 5. Read-only player delivery
+
+Use a separate `player.delivery` deliverable with
+`requiresCampaignWrite: false`, exact explicit `audience`, exact
+`intendedBoundary`, non-empty ordered `sourceRefs` records containing
+`{ identity, path }`, and an omitted
+`knowledgeBasis` when knowledge is irrelevant. When content depends on current
+character or group knowledge, `knowledgeBasis` is a non-empty ordered array of
+exact `{ subjectId, contentIdentity, status }` records; do not infer it from lore
+or session provenance.
+
+At the aggregate's requested action, independently evaluate the final
+player-facing result without creating a campaign preview, target, approval, or
+persistent write. A passing result is `available` and includes exact
+`deliverableId`, `audience`, `intendedBoundary`, `kind`, versioned `sourceRefs`,
+the applicable `knowledgeBasis`, complete `safeContent`, matching
+`safetyVersion`, and:
+
+```json
+{
+  "kind": "handout | read-aloud",
+  "sourceBoundary": "intendedBoundary identity",
+  "checkedVersion": "sha256:<hex>",
+  "passed": true
+}
+```
+
+If the final safety check cannot pass, the deliverable is `blocked`,
+`safeContent` is `null`, and `playerSafety.passed` is `false`; no bytes are
+delivered. A dependency may make a safe delivery wait for an exact campaign
+deliverable, but an undeclared dependency never does. A player result can
+therefore be independently `available` while a separate campaign write is
+blocked, failed, or awaiting approval.
+
 ## Synthetic scenario matrix
 
 Run each row in an isolated disposable vault fixture or validate the existing fixture coverage. The table is a qualification checklist, not a request to create additional tests.
@@ -218,7 +262,9 @@ Run each row in an isolated disposable vault fixture or validate the existing fi
 | Same-folder note with uncertain role | Supply no confirmed role/mapping | Affected deliverable `blocked` with `AMBIGUOUS_CONTEXT`; no broad scan or guessed role |
 | Basic preparation | Use adventure, lore, rules, and distinct character knowledge | Tentative draft `available`; no session history, lore, or knowledge writes |
 | Character-specific preparation | One character knows a fact and another has an exception | Suggestions reflect per-character scopes and explicit exceptions |
-| Page-local preparation edit | Clearly request a single-note, preparation-only local edit | May complete without redundant approval; target remains preparation-only |
+| Missing write preview | Attempt to apply any requested campaign write without an exact preview | `INVALID_REQUEST`; no campaign-content write |
+| Page-local preparation edit | Clearly request one safe preparation-note `create`/`edit` and complete its preview | Preview remains mandatory; approval may be omitted only at apply when all exception predicates hold |
+| Multi-deliverable request | Combine recap, knowledge/lore, and player delivery with explicit dependencies | One independent operation/result per deliverable; safe outputs remain available when unrelated changes block |
 | Preparation becomes recap input | Report confirmed outcomes plus used and unused prepared items | Only confirmed outcomes become actual play; unused items remain labeled `unused` |
 | Unused preparation not mentioned in DM report | Recap the confirmed outcomes | Do not infer use; classify as unused/blocked for clarification rather than history |
 | Missing or conflicting outcome | Draft recap with insufficient confirmation | `AMBIGUOUS_CONTEXT`; affected outcome unwritten |
@@ -231,6 +277,7 @@ Run each row in an isolated disposable vault fixture or validate the existing fi
 | Group judgment with absent exception | Name group, membership, and explicit exception | Group and exception proposals agree; no unnamed member is inferred |
 | Revised exception | Apply a later explicit judgment | New preview and approval; prior entry is superseded, not silently mutated |
 | Rumor or mistaken belief | Include an underlying DM-only truth | Knowledge applied only to named scope; player-safe result excludes truth/revealing references |
+| Read-only player delivery | Supply exact audience, intended boundary, versioned source refs, and applicable knowledge basis | `player.delivery` has no target/preview/write approval; safe complete bytes are `available` with passing `playerSafety` |
 | Unresolved contradiction | Compare two selected conflicting accounts | Both source accounts unchanged; dependent deliverable `blocked`; report identifies both versions |
 | DM defers contradiction | Continue related work | `unresolved-deferred`; no inferred chronology or accepted reality is introduced |
 | Stale source or target after prepare/preview | Change a consumed input or target | `TARGET_CONFLICT`; no current-target write; restart at prepare |
@@ -244,7 +291,8 @@ Use status at the level being inspected:
 
 | Level | Values |
 | --- | --- |
-| Runtime target/result | `applied`, `unchanged`, `failed`, `remaining` / not attempted |
+| Feature 003 target outcome | `written`, `deleted`, `unchanged`, `conflict`, `failed`, `not attempted` |
+| Normalized workflow target state | `applied`, `unchanged`, `failed`, `remaining` |
 | Runtime completion | `complete`, `not completed`, `partially completed` |
 | Workflow aggregate | `complete`, `partially completed`, `blocked` |
 | Deliverable | `available`, `applied`, `unchanged`, `blocked`, `failed`, `not-attempted` |
@@ -254,8 +302,19 @@ Important distinctions:
 - `available` means a safe in-memory draft/result, not a persisted campaign change.
 - `applied` means the exact approved target changed.
 - `unchanged` means the reviewed resulting state was already correct.
+- `operationResults[].result` preserves the exact Feature 003 target
+  `{ path, outcome }` wire format. `operationResults[].targetStates` is the
+  normalized workflow adapter: `written`/`deleted` → `applied`,
+  `unchanged` → `unchanged`, `conflict`/`failed` → `failed`, and
+  `not attempted` → `remaining`.
+- `remaining` is a runtime target state for a later target not reached after
+  stop-on-first-failure. `not-attempted` is a deliverable state only.
 - A blocked deliverable can never be reported as applied.
-- Workflow-level `partially completed` means at least one safe deliverable is available while another requested deliverable is blocked.
+- Workflow-level `complete` means every requested deliverable is `available`,
+  `applied`, or `unchanged`. `partially completed` means at least one requested
+  deliverable is `available`, `applied`, or `unchanged` while another is
+  `blocked`, `failed`, or `not-attempted`. `blocked` means no deliverable has a
+  successful state.
 - Runtime-level `partially completed` is reserved for apply behavior in which at least one earlier target actually changed before a later failure.
 
 Typical codes include `NO_CHANGES`, `AMBIGUOUS_CONTEXT`, `TARGET_CONFLICT`, `CONFIRMATION_REQUIRED`, `INVALID_REQUEST`, and `USER_CANCELLED`. A failed or blocked result must name actionable next work without leaking unrelated campaign content.
@@ -285,7 +344,7 @@ Use a valid preview with deterministic target order, then fail the second target
 1. target 1 is `applied`;
 2. processing stops immediately;
 3. target 2 is `failed`;
-4. later targets are `remaining` / `not-attempted`;
+4. later targets are runtime-state `remaining` in `unchangedTargets`;
 5. earlier writes are not rolled back;
 6. runtime completion is `partially completed` because a target did change.
 
@@ -315,19 +374,28 @@ All output is DM-facing unless the request explicitly bounds a deliverable as `h
 
 For every player-facing scenario:
 
-1. Establish the exact audience and intended source boundary.
-2. Build the candidate output.
-3. Immediately before delivery, inspect the complete final bytes.
-4. Require a current safety digest bound to that exact output.
-5. Exclude or block:
+1. Represent it as its own read-only `player.delivery` operation with exact
+   `audience`, `intendedBoundary`, and ordered `{ identity, path }`
+   `sourceRefs`; confirm that the returned successful result binds each source
+   to its observed version.
+2. Include exact `knowledgeBasis` only when delivery depends on what the
+   characters currently know; omit it rather than infer it when no knowledge
+   basis applies.
+3. Build the candidate output without a campaign target, write preview, or
+   write approval.
+4. Immediately before delivery, inspect the complete final `safeContent`.
+5. Require `safetyVersion` and `playerSafety.checkedVersion` to bind to the same
+   exact bytes, sources, intended boundary, and applicable knowledge basis.
+6. Exclude or block:
    - DM-only facts;
    - revealing links and secret embeds;
    - hidden/collapsed DM content;
    - DM-only metadata;
    - surrounding DM commentary;
    - underlying truth for rumors or mistaken beliefs.
-6. Deliver a read-aloud result containing only the approved passage.
-7. If final content changes at any point, invalidate the old safety result and repeat the check.
+7. Deliver a read-aloud result containing only the approved passage.
+8. If final content or its boundary changes at any point, invalidate the old
+   safety result and repeat the check.
 
 Use these fixtures:
 
@@ -339,9 +407,13 @@ Use these fixtures:
 | Rumor with DM-only truth reference | Rumor may appear; truth, link, metadata, and explanation do not |
 | Knowledge says truth is not established for the characters | Truth remains blocked even if it is present in a DM source |
 | Separate DM judgment later reveals the truth | Requires its own approved knowledge operation plus a new bounded delivery check |
-| Any output edit after safety check | Previous `safety_version` invalid; output blocked until rechecked |
+| Any output edit or boundary change after safety check | Previous `safetyVersion` invalid; output blocked until rechecked |
 
-Safety passes only with `playerSafety.checkedVersion` bound to the exact safe bytes. Passing source-note or collapsed-section formatting checks does not qualify final delivery.
+Successful delivery requires an `available` deliverable with
+`playerSafety.passed: true` and `playerSafety.checkedVersion` exactly equal to
+`safetyVersion`. A failed check is `blocked`, returns no `safeContent` bytes,
+and records `playerSafety.passed: false`. Passing source-note or
+collapsed-section formatting checks does not qualify final delivery.
 
 ## Installed-client qualification
 

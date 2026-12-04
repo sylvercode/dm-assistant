@@ -22,9 +22,13 @@ An invocation selects exactly one transport-level action:
 ```
 
 The action is an entry-point parameter, not a caller-supplied runtime field.
-Each command reads one UTF-8 JSON object from standard input, validates its
-exact public allowlist, and constructs the corresponding Feature 003 runtime
-request. It does not expose runtime modules as the public interface.
+Each command reads one UTF-8 `WorkflowRequest` from standard input, validates
+its exact public allowlist, and constructs zero or more independent Feature 003
+runtime operations. The aggregate request is orchestration data, not a Feature
+003 operation: every campaign write remains its own operation, with its own
+prepare, preview, exact approval, and result. A read-only player deliverable
+uses the separate `player.delivery` Feature 003 operation, which has no
+campaign target or write approval.
 
 The fixed semantic operation IDs are:
 
@@ -34,24 +38,71 @@ The fixed semantic operation IDs are:
 | `session.recap` | Actual-play and continuity-changing; always approval-required. |
 | `knowledge.judgment` | Knowledge/exception-changing; always approval-required. |
 | `lore.evolution` | Established-lore and continuity-changing; always approval-required. |
+| `player.delivery` | Read-only `handout` or `read-aloud` safety and delivery; no campaign target or write approval. |
 
 An operation ID is case-sensitive. Request data cannot downgrade a registered
 classification. Unknown operations, stages, fields, target identities, or
 argument members are `INVALID_REQUEST`.
 
-## Common public request
+## Exact aggregate public request
 
-Every prepare, preview, and apply object starts with exactly these common
-fields. A workflow contract then lists its permitted additions and omissions.
+Every prepare, preview, and apply command accepts exactly this
+`WorkflowRequest`:
+
+```json
+{
+  "workflowRequestId": "non-empty stable request identity",
+  "vaultRoot": "/absolute/vault/path",
+  "callerPreflight": {
+    "vaultRoot": "/same/absolute/vault/path",
+    "dependenciesReady": true,
+    "vaultAuthorized": true
+  },
+  "campaignGroup": {
+    "campaign": "explicit campaign identity",
+    "group": "explicit group identity"
+  },
+  "deliverables": []
+}
+```
+
+The object and every nested record are closed: unknown fields are rejected.
+`workflowRequestId` identifies the aggregate request only and is never reused as
+a Feature 003 `requestId`, `preparationId`, `previewId`, or approval token.
+`deliverables` contains one or more unique request records. A deliverable record
+is exact in its workflow contract and has this common envelope:
+
+```json
+{
+  "deliverableId": "unique-within-workflow-request",
+  "kind": "contracted deliverable kind",
+  "dependencies": [],
+  "requiresCampaignWrite": true,
+  "operation": "fixed-operation-id",
+  "request": {}
+}
+```
+
+For a read-only deliverable, `requiresCampaignWrite` is `false`, `operation`
+is the fixed read-only operation ID, and `request` is its exact read-only
+request. For a write deliverable, `operation` is its registered write
+operation ID and `request` contains the exact operation-specific
+prepare/preview/apply fields. A deliverable never includes another operation's
+fields. `dependencies` is an ordered array of `deliverableId` strings; unknown,
+self, duplicate, or cyclic references are `INVALID_REQUEST`. A
+dependency does not merge operations, approvals, inputs, or target state.
+
+The workflow contract may require or forbid particular aggregate members, but
+it must not add top-level fields. In particular, sources, targets, audience,
+outcomes, judgments, and proposed content belong to a deliverable's `request`.
 
 | Field | Shape and rule |
 | --- | --- |
+| `workflowRequestId` | Required non-empty stable identity containing no control characters. |
 | `vaultRoot` | Required explicit absolute vault root; never defaults to CWD, plugin, profile, or a note. |
 | `callerPreflight` | Required exact `{ vaultRoot, dependenciesReady, vaultAuthorized }` object. Booleans are truthful caller assertions made after live exact-vault checks. |
 | `campaignGroup` | Required exact `{ campaign, group }` object of non-empty explicit identities, or a blocked request when either cannot be established. |
-| `operation` | Required one of the four IDs above, matching the invoked workflow and registration. |
-| `sources` | Required ordered array of operation-specific source records, possibly `[]`; each source is explicitly selected or unambiguously related. |
-| `targets` | Required ordered array of operation-specific target records, possibly `[]` for a draft-only prepare operation. |
+| `deliverables` | Required ordered array of one or more exact deliverable request records. |
 
 Do not accept internal runtime fields such as `contractVersion`, `requestId`,
 `mode`, `arguments`, `authoringInputs`, `reviewedVersions`, or
@@ -80,7 +131,8 @@ Identities are unique in their array and mean the operation-specific logical
 role, not an approval token. Allowed identities and source/target roles are
 closed per workflow. A target's path is never inferred from a configured
 folder. Missing parents are not created; an occupied create target is a
-conflict.
+conflict. A read-only deliverable has no target records and never receives a
+campaign-write target through dependency inheritance.
 
 ## Stage-specific common fields
 
@@ -109,12 +161,14 @@ Apply requires `preparationId`, the unchanged `proposedContent`, and:
 | Field | Rule |
 | --- | --- |
 | `previewId` | Required and equal to the freshly regenerated exact preview. |
-| `approvedPreviewId` | Required for every always-approval operation. It must equal `previewId`; it is omitted for approval-free page-local preparation. |
+| `approvedPreviewId` | Required for every always-approval operation. It must equal `previewId`; it may be omitted only by the exact preparation exception documented in the preparation contract. |
 | `declinedReviewId` | Optional alternative to `approvedPreviewId`. If equal to the current preview, write nothing and return `USER_CANCELLED`. It is invalid together with approval. |
 
 The command regenerates and checks the preview. It is not a resume protocol
 for a partially applied multi-target change: after any apply conflict/failure,
 the DM must direct a fresh prepare/preview cycle from current state.
+Every campaign write, including an approval-free preparation-note write, is
+previewed first. A direct prepare-to-apply transition is `INVALID_REQUEST`.
 
 ## Versioned inputs and preparation binding
 
@@ -171,12 +225,46 @@ relationship. If a name, role, session, campaign, or outcome remains relevantly
 uncertain, stop that deliverable with `AMBIGUOUS_CONTEXT`. Broad scans and
 automatic retries are not permitted to remove uncertainty.
 
-## Public result shapes
+## Exact aggregate public result
 
-Every stage returns:
+Every stage returns exactly one `WorkflowResult` wrapper:
 
 ```json
 {
+  "workflowResult": {
+    "workflowRequestId": "matching WorkflowRequest identity",
+    "stage": "prepare | preview | apply",
+    "overallStatus": "complete | partially completed | blocked",
+    "deliverables": [],
+    "operationResults": [],
+    "blockedItems": [],
+    "conflicts": []
+  }
+}
+```
+
+`workflowResult` and all nested records are closed. There is one deliverable
+result for each request record, in the request's order, with this exact base
+shape plus only the kind-specific fields documented by a workflow:
+
+```json
+{
+  "deliverableId": "matching request identity",
+  "kind": "contracted deliverable kind",
+  "status": "available | applied | unchanged | blocked | failed | not-attempted",
+  "message": "non-secret diagnostic",
+  "isPartialCompletion": false
+}
+```
+
+Each write deliverable adds `preparation`, `preview`, or its applied result
+only as contracted for that stage. Its independent Feature 003 result appears
+in `operationResults` as:
+
+```json
+{
+  "deliverableId": "matching request deliverable",
+  "operation": "fixed-operation-id",
   "result": {
     "operation": "fixed-operation-id",
     "completionStatus": "complete | not completed | partially completed",
@@ -185,40 +273,72 @@ Every stage returns:
     "unchangedTargets": [],
     "remainingWork": []
   },
-  "workflowResult": {
-    "stage": "prepare | preview | apply",
-    "overallStatus": "complete | partially completed | blocked",
-    "preparation": null,
-    "preview": null,
-    "deliverables": [],
-    "blockedItems": [],
-    "conflicts": [],
-    "playerSafety": null
-  }
+  "targetStates": []
 }
 ```
 
-`errorDetails` is present on `result` exactly as required by Feature 003 and
-omitted otherwise. `result` obeys the shared target/status rules. In particular,
-`partially completed` is used only when at least one requested runtime target
-was already changed.
+`result.errorDetails` is present exactly when required by Feature 003 and is
+otherwise omitted. `operationResults` contains exactly one record for each
+attempted or terminally blocked deliverable operation, including
+`player.delivery`. `result` is the unchanged Feature 003 wire result: target
+records in `changedTargets` and `unchangedTargets` are exact
+`{ path, outcome }` records and use Feature 003 outcomes
+`written`, `deleted`, `unchanged`, `conflict`, `failed`, and `not attempted`.
+Operations are never combined into one runtime result. The player operation has
+empty target arrays and is never reported as an applied campaign write.
 
-`workflowResult.overallStatus` aggregates both read-only deliverables and writes:
+`targetStates` is the workflow-level adapter, one record per `result` target:
+`{ identity, path, state, message }`. It maps the Feature 003 outcome without
+changing the nested result:
 
-- `complete`: every requested deliverable is available or applied, and no
-  deliverable is blocked.
-- `partially completed`: at least one requested deliverable is available,
-  while another is blocked or remains unapplied.
-- `blocked`: no requested deliverable is available.
+| Feature 003 target array/outcome | Workflow `state` |
+| --- | --- |
+| `changedTargets` / `written` or `deleted` | `applied` |
+| `unchangedTargets` / `unchanged` | `unchanged` |
+| `unchangedTargets` / `conflict` or `failed` | `failed` |
+| `unchangedTargets` / `not attempted` | `remaining` |
 
-A deliverable record has exactly
-`{ identity, kind, status, message }`, where status is `available`, `applied`,
-`unchanged`, `blocked`, `failed`, or `not-attempted`. Target records use
-`applied`, `unchanged`, `failed`, or `remaining`. A blocked record identifies
+The normalized record's `message` is the workflow's safe diagnostic explaining
+the mapping or blocker. The four normalized states do not replace or alter the
+Feature 003 arrays: `targetStates[].state` is derived from the matching
+`changedTargets` or `unchangedTargets` entry.
+
+Those four workflow target states are not Feature 003 wire outcomes.
+`not-attempted` is a deliverable
+state, never a runtime target state. A later target that was not reached
+because an earlier target failed is `remaining` and belongs to
+`targetStates`, mapped from Feature 003 outcome `not attempted`.
+
+The six deliverable states have these exact meanings: `available` is a safe
+read-only result; `applied` means the write completed; `unchanged` means the
+write need not change content; `blocked` means a prerequisite, approval,
+ambiguity, or dependency prevents work; `failed` means an attempted operation
+failed; and `not-attempted` means earlier stop-on-first-failure behavior
+prevented this later deliverable from being attempted. A deliverable never uses
+`failed` for a target that was not attempted.
+
+`isPartialCompletion` is true exactly for a deliverable in `available`,
+`applied`, or `unchanged` when another requested deliverable is `blocked`,
+`failed`, or `not-attempted`; it is false for the non-successful deliverables
+and for a fully complete aggregate.
+
+`workflowResult.overallStatus` is computed after every deliverable result and
+independent runtime result is known:
+
+1. `complete` iff all requested deliverables are `available`, `applied`, or
+   `unchanged`; no blocked, failed, or not-attempted deliverable may exist.
+2. `partially completed` iff at least one deliverable is `available`,
+   `applied`, or `unchanged` and at least one other deliverable is `blocked`,
+   `failed`, or `not-attempted`.
+3. `blocked` iff every requested deliverable is `blocked`, `failed`, or
+   `not-attempted`.
+
+This predicate, rather than Feature 003's per-operation
+`completionStatus`, defines the aggregate status. A blocked record identifies
 safe next work but not note contents. A conflict record has exactly
 `{ kind, identities, paths, message }`; paths remain vault-relative.
 
-Successful preview additionally returns:
+Successful preview additionally adds `preview` to each write deliverable:
 
 ```json
 {
@@ -250,6 +370,9 @@ Approval is required for actual play, established lore, knowledge, continuity,
 multi-note, deletion, reorganization, or other destructive changes. It must be
 the DM's explicit response after the exact preview is shown. Missing response,
 defaults, agent guesses, and tool-permission approval are not DM approval.
+The only documented exception is the exact single preparation-note predicate
+in the preparation contract; every exception candidate still receives a
+preview.
 
 Approval binds to operation, canonical vault, campaign/group, targets,
 proposed content, source/reason, inputs, dependency/runtime versions, and
@@ -265,11 +388,13 @@ old preview.
 For a request containing several deliverables:
 
 1. compute independently bounded safe read-only/draft deliverables;
-2. identify blocked changes without reading or writing beyond authorized
+2. evaluate declared dependencies without borrowing state or approval from
+   another deliverable;
+3. identify blocked changes without reading or writing beyond authorized
    dependencies;
-3. return all safe unblocked deliverables and mark the aggregate partially
-   completed; and
-4. leave each blocked campaign change unapplied.
+4. return all safe unblocked deliverables and mark the aggregate with the
+   exact predicate above; and
+5. leave each blocked campaign change unapplied.
 
 ## Multi-target apply behavior
 
@@ -281,8 +406,9 @@ target fails or is interrupted:
 - stop at the first failure;
 - do not attempt later targets;
 - do not roll back earlier completed targets;
-- report earlier targets as changed and the failed plus later targets as
-  unchanged, with `conflict`, `failed`, or `not attempted` outcomes; and
+- report earlier targets with runtime state `applied` in `changedTargets`, the
+  failed target with state `failed`, and later targets with state `remaining`
+  in `unchangedTargets`; and
 - return Feature 003's `partially completed` only if an earlier target changed.
 
 `remainingWork` states that recovery starts from a fresh prepare after DM
@@ -291,25 +417,44 @@ replacement bytes.
 
 ## Player-facing safety and containment
 
-All workflow output is DM-facing unless it is explicitly bounded as `handout`
-or `read-aloud`. Player-facing delivery must include a final `playerSafety`
-record:
+All workflow output is DM-facing unless it is an explicitly bounded
+`handout` or `read-aloud` player-delivery deliverable. Such a deliverable is
+read-only, has `operation: "player.delivery"` and
+`requiresCampaignWrite: false`, and never shares the preview or approval of a
+campaign write. Its request and result fields are exact in the workflow
+contract. The `player.delivery` operation performs its independent read-only
+safety evaluation at the aggregate's requested action; it never creates a
+campaign preview, target, or approval record and is terminally `available`,
+`blocked`, or `failed`.
+
+Immediately before returning a player-delivery result, inspect the complete
+final bytes and produce exactly this `playerSafety` record:
 
 ```json
 {
   "kind": "handout | read-aloud",
-  "sourceBoundary": "explicit source boundary identity",
+  "sourceBoundary": "intendedBoundary identity",
   "checkedVersion": "sha256:<hex>",
   "passed": true
 }
 ```
 
-Immediately before delivery, inspect the complete final bytes and exclude
-DM-only facts, revealing links, secret embeds, surrounding DM commentary, and
-DM-only metadata. A hiding mechanism, callout style, HTML comment, or location
-is not an access control. A rumor may be delivered without its DM-only truth.
-If safety cannot be proven, do not deliver and block with `AMBIGUOUS_CONTEXT`.
-Any later content change invalidates the result and requires another check.
+The record is closed and is embedded in the successful or blocked player
+deliverable as documented by that workflow. For a failed safety check, `passed`
+is `false`, `safeContent` is `null`, and no bytes are delivered.
+`checkedVersion` equals the deliverable's `safetyVersion` and binds the result
+to its complete `safeContent`, selected sources, intended boundary, and
+knowledge basis. Exclude DM-only facts, revealing links, secret embeds,
+surrounding DM commentary, and DM-only metadata. A hiding mechanism, callout
+style, HTML comment, or location is not an access control. A rumor may be
+delivered without its DM-only truth. If safety cannot be proven, do not deliver
+and block with `AMBIGUOUS_CONTEXT`. Any later content change invalidates the
+result and requires another check.
+
+Player safety depends on established character or group knowledge, not on
+proof that a knowledge judgment came from a session. Session provenance,
+evidence logs, and synthetic knowledge sources are never inferred or accepted
+for `knowledge.judgment`.
 
 Player safety never expands filesystem access. Every source and target remains
 inside the canonical authorized vault. PowerShell rejects link and symlink

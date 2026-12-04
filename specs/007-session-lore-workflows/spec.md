@@ -172,15 +172,18 @@ Before accessing campaign notes or making significant campaign changes, the
 assistant confirms that the target vault and required dependencies are ready,
 then previews broad, destructive, restructuring, actual-play, or continuity
 changes for explicit DM approval. Safe, clearly requested local edits proceed
-without redundant approval.
+through the normal preview; only one explicit preparation-note create or edit
+may omit a separate approval when its complete effect is known to be
+preparation-only, page-local, and non-continuity-changing.
 
 **Why this priority**: The workflow handles campaign history and continuity.
-Failing closed on setup gaps and obtaining approval for consequential changes
-are prerequisites for using it safely.
+Failing closed on setup gaps and enforcing exact preview and approval rules are
+prerequisites for using it safely.
 
 **Independent Test**: Exercise available and unavailable dependency states and
 changes of different scopes, and verify that note access stops when prerequisites
-fail while only major or continuity-sensitive changes require preview approval.
+fail, every write has a preview, and only one unambiguously qualifying
+preparation-note create or edit may omit a separate approval at apply.
 
 **Acceptance Scenarios**:
 
@@ -195,9 +198,12 @@ fail while only major or continuity-sensitive changes require preview approval.
    **Then** it presents a preview identifying the affected content, source or
    reason, requested scope, and relevant uncertainty or conflict, and waits for
    explicit DM approval in a later message.
-3. **Given** a narrowly scoped local edit that the DM has clearly requested,
-   **When** it does not change actual play or continuity,
-   **Then** the workflow performs it without a redundant preview approval.
+3. **Given** one explicit preparation-note create or edit that the DM has
+   clearly requested,
+   **When** the mandatory preview confirms that the complete effect is
+   preparation-only, page-local, and non-continuity-changing,
+   **Then** the workflow may apply it without a separate approval decision,
+   while every broader or uncertain proposal still requires approval.
 4. **Given** approval was granted for a preview whose scope or content later
    changes,
    **When** the DM's approval is checked,
@@ -309,9 +315,12 @@ fail while only major or continuity-sensitive changes require preview approval.
   reorganize notes, or change actual play, established lore, or continuity MUST
   include a scoped preview and MUST wait for explicit DM approval before being
   applied.
-- **FR-020**: Clearly requested single-note edits MUST NOT require redundant
-  preview approval when they do not alter actual-play records or established
-  continuity.
+- **FR-020**: Every campaign write MUST have an exact preview. A separate DM
+  approval decision MAY be omitted only for one clearly requested
+  preparation-note create or edit whose complete proposed effect is
+  unambiguously preparation-only, page-local, and non-continuity-changing.
+  Every broader, destructive, actual-play, knowledge, lore, or uncertain
+  proposal MUST require approval.
 - **FR-021**: Approval MUST be bound to the proposed scope and content; a
   proposal whose affected notes, proposed content, reason, or intended outcome
   changes MUST require a fresh preview and approval.

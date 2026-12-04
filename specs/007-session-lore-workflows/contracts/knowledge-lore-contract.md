@@ -21,17 +21,30 @@ separate from established lore evolution.
 Never substitute one operation for the other. A lore fact becoming known by a
 character may require two separately previewed operations: one evolution and
 one knowledge judgment. The combined command may orchestrate safe partial
-delivery, but each operation remains independently bound and approved.
+delivery, but each operation is a different aggregate deliverable and an
+independent Feature 003 operation with independent inputs, preparation,
+preview, approval, and result. Declared `dependencies` may order them but never
+transfer approval, provenance, or completion state.
 
 ## Knowledge judgment request
 
-Exact prepare allowlist:
+The exact `WorkflowRequest` envelope is the common contract. A knowledge
+deliverable has:
+
+```json
+{
+  "deliverableId": "knowledge judgment identity",
+  "kind": "knowledge-judgment",
+  "dependencies": [],
+  "requiresCampaignWrite": true,
+  "operation": "knowledge.judgment",
+  "request": {}
+}
+```
+
+Its exact prepare `request` allowlist is:
 
 ```text
-vaultRoot
-callerPreflight
-campaignGroup
-operation
 judgment
 sources
 targets
@@ -39,7 +52,6 @@ targets
 
 | Field | Shape and rules |
 | --- | --- |
-| `operation` | Exact `knowledge.judgment`. |
 | `judgment` | Exact `{ kind: "dm-judgment", scope, subjects, exceptions, content, status, truthReference }`. |
 | `scope` | One of `individual`, `subset`, or `group`; it is not inferred. |
 | `subjects` | Ordered unique non-empty character/group IDs. `individual` has exactly one; `subset` has one or more; `group` identifies the explicit active group plus its intended members. |
@@ -55,19 +67,32 @@ record. Unnamed members are not inferred. Natural-language exceptions are
 resolved into an explicit ID set before preview; when membership is uncertain,
 stop with `AMBIGUOUS_CONTEXT`.
 
-No `sessionProvenance`, evidence-log, or session source is accepted or needed.
-DM authority is the requested basis. A later DM decision may add, remove, or
-change exceptions without fabricating an original session.
+No `sessionProvenance`, `provenance`, `evidenceLog`, session source, or
+knowledge-derived session link is accepted anywhere in this operation's
+request, proposed content, or result. DM authority is the requested basis. A
+later DM decision may add, remove, or change exceptions without fabricating an
+original session. The word `provenance` in the separate player-delivery
+knowledge basis is not permitted either; provenance remains forbidden rather
+than merely optional.
 
 ## Lore evolution request
 
-Exact prepare allowlist:
+A lore deliverable has:
+
+```json
+{
+  "deliverableId": "lore evolution identity",
+  "kind": "lore-evolution",
+  "dependencies": [],
+  "requiresCampaignWrite": true,
+  "operation": "lore.evolution",
+  "request": {}
+}
+```
+
+Its exact prepare `request` allowlist is:
 
 ```text
-vaultRoot
-callerPreflight
-campaignGroup
-operation
 evolution
 sources
 targets
@@ -75,7 +100,6 @@ targets
 
 | Field | Shape and rules |
 | --- | --- |
-| `operation` | Exact `lore.evolution`. |
 | `evolution` | Exact `{ factId, priorState, newState, provenance, basis }`. |
 | `factId` | Stable explicitly established lore identity, not a guessed title. |
 | `priorState` | Exact summary of preserved existing context, supported by selected sources. |
@@ -96,9 +120,46 @@ Adventure plans are neither allowed source role nor target identity unless a
 separately identified lore fact is explicitly linked from them. A run plan is
 not rewritten to reflect new state.
 
+## Separate player-delivery request
+
+Either aggregate may additionally contain one or more independent read-only
+player-delivery records:
+
+```json
+{
+  "deliverableId": "player delivery identity",
+  "kind": "handout | read-aloud",
+  "dependencies": [],
+  "requiresCampaignWrite": false,
+  "operation": "player.delivery",
+  "request": {
+    "audience": "explicit player, character-set, group, or public boundary",
+    "intendedBoundary": "explicit source/passage boundary identity",
+    "sourceRefs": [],
+    "knowledgeBasis": []
+  }
+}
+```
+
+The request is closed. `sourceRefs` is an ordered non-empty array of exact
+`{ identity, path }` records. When the content depends on character knowledge,
+`knowledgeBasis` is an ordered non-empty array of
+exact `{ subjectId, contentIdentity, status }` records, where `status` is
+`known`, `rumor`, or `mistaken-belief`. Omit it when there is no knowledge
+dependency; do not fill it with a lore/session provenance inference.
+`audience` is a non-empty explicit player, character-set, group, or
+public-boundary identity.
+
+This is an independent read-only Feature 003 `player.delivery` operation. It
+has no campaign targets, write preview, approval, session provenance, evidence
+log, or persistent write. `dependencies` names only explicitly required
+campaign deliverables. An independent safe delivery may be available while a
+knowledge or lore write is blocked; if it declares such a dependency, its state
+is `blocked` until that exact operation completes.
+
 ## Preview and apply additions
 
-Both operations carry the unchanged prepare fields and add:
+Each write deliverable carries its unchanged operation payload and adds:
 
 | Field | Shape |
 | --- | --- |
@@ -117,8 +178,7 @@ For `knowledge.judgment`:
       "content": "complete proposed contribution",
       "includedExceptionIds": []
     }
-  ],
-  "playerSafeView": null
+  ]
 }
 ```
 
@@ -140,44 +200,88 @@ For `lore.evolution`:
 }
 ```
 
-Unknown fields are rejected. Apply additionally requires `previewId` and exact
-`approvedPreviewId`; the always-approval operations never permit apply using a
-page-local exception.
+Unknown fields are rejected. Apply for each operation additionally requires that deliverable's own
+`previewId` and exact `approvedPreviewId`; the always-approval operations
+never permit apply using a page-local exception. One approval never authorizes
+the other deliverable or the player-delivery result.
 
 ## Preparation results
 
-Knowledge prepare returns:
+The knowledge deliverable adds:
 
 ```json
 {
-  "preparationId": "sha256:<hex>",
-  "contextInputs": [],
-  "subjects": [],
-  "exceptions": [],
-  "status": "known | rumor | mistaken-belief | does-not-know",
-  "truthExposureBoundary": "dm-only | unavailable",
-  "ambiguities": []
+  "preparation": {
+    "preparationId": "sha256:<hex>",
+    "contextInputs": [],
+    "subjects": [],
+    "exceptions": [],
+    "status": "known | rumor | mistaken-belief | does-not-know",
+    "truthExposureBoundary": "dm-only | unavailable",
+    "ambiguities": []
+  }
 }
 ```
 
-Lore prepare returns:
+The lore deliverable adds:
 
 ```json
 {
-  "preparationId": "sha256:<hex>",
-  "contextInputs": [],
-  "factId": "...",
-  "preservedPriorContext": "...",
-  "proposedNewState": "...",
-  "provenance": {},
-  "contradictions": [],
-  "ambiguities": []
+  "preparation": {
+    "preparationId": "sha256:<hex>",
+    "contextInputs": [],
+    "factId": "...",
+    "preservedPriorContext": "...",
+    "proposedNewState": "...",
+    "provenance": {},
+    "contradictions": [],
+    "ambiguities": []
+  }
 }
 ```
 
 `contradictions` contains exact records
 `{ accounts: [{ identity, path, version }], relation: "unresolved", message }`.
 It does not select a preferred account or synthesize chronology.
+
+The successful player-delivery result adds:
+
+```json
+{
+  "audience": "matching explicit audience identity",
+  "intendedBoundary": "explicit boundary identity",
+  "sourceRefs": [
+    {
+      "identity": "selected source identity",
+      "path": "vault-relative/path.md",
+      "version": "sha256:<lowercase hex>"
+    }
+  ],
+  "knowledgeBasis": [
+    {
+      "subjectId": "explicit character or group identity",
+      "contentIdentity": "explicit safe-content or judgment identity",
+      "status": "known | rumor | mistaken-belief"
+    }
+  ],
+  "safeContent": "complete player-safe string",
+  "safetyVersion": "sha256:<lowercase hex>",
+  "playerSafety": {
+    "kind": "handout | read-aloud",
+    "sourceBoundary": "explicit intendedBoundary identity",
+    "checkedVersion": "matching safetyVersion",
+    "passed": true
+  }
+}
+```
+
+`playerSafety` is the exact common record and must have `passed: true`.
+If the check fails, status is `blocked`, `safeContent` is `null`, and the
+record has `passed: false`; `safetyVersion` identifies the failed evaluation
+if one exists, and no unsafe fragment is delivered. A
+`truthReference`, hidden truth, revealing link, or DM-only metadata cannot be
+copied through `safeContent` or `knowledgeBasis`. The player-delivery result
+does not create or record a knowledge judgment.
 
 ## Knowledge safety and exceptions
 
@@ -231,11 +335,13 @@ It does not select a preferred account or synthesize chronology.
   unchanged. An already completed earlier multi-target target remains applied
   and is reported.
 - **Multi-target stop:** On the first target failure, stop, mark later targets
-  `not attempted`, and do not roll back earlier writes. `remainingWork`
+  with runtime state `remaining`, and do not roll back earlier writes. `remainingWork`
   requires fresh DM-directed preparation and approval.
 - **Partial request:** A recap draft or one independently approved operation
   may be returned/applied while a separate knowledge or evolution operation is
   blocked. `workflowResult` identifies the safe item as available/applied and
   the blocked item as blocked; it must not imply that the blocked continuity
-  change occurred.
+  change occurred. The aggregate may also return an independently safe
+  player-delivery result, subject only to its exact declared dependencies and
+  common delivery-time safety check.
 

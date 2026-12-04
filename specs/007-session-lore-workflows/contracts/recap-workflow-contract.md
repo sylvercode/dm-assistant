@@ -23,15 +23,26 @@ Request data cannot classify a recap as page-local-safe. Preview and later
 explicit DM approval are required even when the confirmed outcomes were
 supplied directly by the DM.
 
-## Prepare request
+## Aggregate deliverables
 
-Exact top-level allowlist:
+The exact `WorkflowRequest` envelope is the common contract. `deliverables`
+contains the recap write record and optionally one independent player-delivery
+record:
+
+```json
+{
+  "deliverableId": "recap change identity",
+  "kind": "session-record-change",
+  "dependencies": [],
+  "requiresCampaignWrite": true,
+  "operation": "session.recap",
+  "request": {}
+}
+```
+
+The exact write `request` allowlist at prepare is:
 
 ```text
-vaultRoot
-callerPreflight
-campaignGroup
-operation
 session
 sources
 targets
@@ -39,11 +50,10 @@ confirmedOutcomes
 preparationDisposition
 ```
 
-Rules for additions:
+Payload rules:
 
 | Field | Shape |
 | --- | --- |
-| `operation` | Exact `session.recap`. |
 | `session` | Exact `{ identity, label }`, with explicit non-empty values. |
 | `sources` | Ordered exact `{ identity, path, role }` records. |
 | `targets` | Exactly one `{ identity: "session-record", path }`. |
@@ -60,9 +70,47 @@ confirmation, the affected outcome is blocked.
 placeholder text. `summary` must be factual, supplied by the DM, or directly
 established in the explicitly selected authorized outcome source.
 
+### Separate player-delivery request
+
+An aggregate may additionally request exactly one read-only player-delivery
+record:
+
+```json
+{
+  "deliverableId": "player delivery identity",
+  "kind": "handout | read-aloud",
+  "dependencies": [],
+  "requiresCampaignWrite": false,
+  "operation": "player.delivery",
+  "request": {
+    "audience": "explicit player, character-set, group, or public boundary",
+    "intendedBoundary": "explicit boundary identity",
+    "sourceRefs": [],
+    "knowledgeBasis": []
+  }
+}
+```
+
+Its `request` is closed. `sourceRefs` is an ordered non-empty array of exact
+`{ identity, path }` records selected from the authorized recap inputs.
+When the content depends on character knowledge, `knowledgeBasis` is an
+ordered non-empty array of exact
+`{ subjectId, contentIdentity, status }` records; `status` is `known`, `rumor`,
+or `mistaken-belief`. Omit it when content does not depend on knowledge; never
+infer or fabricate a basis. `audience` is a non-empty explicit player,
+character-set, group, or public-boundary identity.
+
+This is an independent read-only Feature 003 `player.delivery` operation. It
+has no campaign targets, write preview, approval, or persistent write. A
+`dependencies` entry identifies the recap write only when delivery is
+intentionally contingent on that exact write. If it has no dependency, delivery
+is independently bounded by the selected source and established knowledge data.
+A blocked recap write does not automatically block that safe independent
+delivery; a declared dependency does.
+
 ## Preview and apply additions
 
-Preview and apply carry the complete unchanged prepare fields and add:
+Preview and apply carry the complete unchanged recap write payload and add:
 
 | Field | Shape |
 | --- | --- |
@@ -86,21 +134,23 @@ may replace approval only as a withdrawal. Missing or mismatched approval is
 
 ## Prepare result and preview
 
-Prepare returns:
+At prepare, the recap write deliverable is `available` as a draft and adds:
 
 ```json
 {
-  "preparationId": "sha256:<hex>",
-  "contextInputs": [],
-  "session": {
-    "identity": "...",
-    "label": "..."
-  },
-  "actualPlayDraft": [],
-  "unusedPreparation": [],
-  "divergences": [],
-  "ambiguities": [],
-  "readOnlyAdventurePaths": []
+  "preparation": {
+    "preparationId": "sha256:<hex>",
+    "contextInputs": [],
+    "session": {
+      "identity": "...",
+      "label": "..."
+    },
+    "actualPlayDraft": [],
+    "unusedPreparation": [],
+    "divergences": [],
+    "ambiguities": [],
+    "readOnlyAdventurePaths": []
+  }
 }
 ```
 
@@ -109,6 +159,44 @@ retains the prepared item as preparation/unused, never as an event.
 `ambiguities` identify missing or conflicting outcome identity without writing
 an assumed result. Adventure plan paths are included in `contextInputs` and
 listed as read-only for review.
+
+The player-delivery result adds exactly:
+
+```json
+{
+  "audience": "matching explicit audience identity",
+  "intendedBoundary": "explicit boundary identity",
+  "sourceRefs": [
+    {
+      "identity": "selected source identity",
+      "path": "vault-relative/path.md",
+      "version": "sha256:<lowercase hex>"
+    }
+  ],
+  "knowledgeBasis": [
+    {
+      "subjectId": "explicit character or group identity",
+      "contentIdentity": "explicit safe-content or judgment identity",
+      "status": "known | rumor | mistaken-belief"
+    }
+  ],
+  "safeContent": "complete player-safe string",
+  "safetyVersion": "sha256:<lowercase hex>",
+  "playerSafety": {
+    "kind": "handout | read-aloud",
+    "sourceBoundary": "explicit intendedBoundary identity",
+    "checkedVersion": "matching safetyVersion",
+    "passed": true
+  }
+}
+```
+
+`playerSafety` is the exact common record with `passed: true`. On a failed
+check, the deliverable is `blocked`, `safeContent` is `null`, and the same
+player-safety record has `passed: false`; `safetyVersion` identifies the failed
+evaluation if one exists, and no partial unsafe bytes are returned. This
+read-only result does not become an approval substitute for the session
+record.
 
 The preview proposal includes the complete exact replacement/create content
 and enough source/reason detail for the DM to identify:
@@ -134,7 +222,9 @@ and enough source/reason detail for the DM to identify:
    from sequence, adventure text, character state, or presumed play.
 5. A recap does not itself make character/group knowledge or world facts change.
    Such consequences must be separate `knowledge.judgment` or `lore.evolution`
-   operations, each with its own preview/approval.
+   operations, each with its own aggregate deliverable, preparation, preview,
+   exact approval, and Feature 003 result. The player-delivery result remains
+   another independent read-only deliverable.
 6. If preparation is not found or cannot be conclusively mapped, confirmed
    outcomes may still yield a partial recap draft. The missing preparation
    disposition is identified as blocked instead of invented.
@@ -157,6 +247,8 @@ and enough source/reason detail for the DM to identify:
   downstream lore/knowledge operation is blocked or awaiting its own approval.
   The draft is `available` and the blocked campaign change `blocked`; the
   aggregate is `partially completed`, and no blocked write occurs.
+  A player-delivery deliverable can likewise be `available` independently when
+  its source and safety boundary are proven and it has no blocked dependency.
 - **No automatic repair:** After conflict or ambiguity, do not rewrite the
   adventure plan, reconcile accounts, or start a fresh prepare unless the DM
   explicitly directs recovery.

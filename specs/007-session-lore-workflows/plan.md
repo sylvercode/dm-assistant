@@ -8,16 +8,24 @@
 ## Summary
 
 Deliver three portable, vault-facing skills for `session-preparation`,
-`session-recap`, and `knowledge-lore-evolution`. Keep the stages distinct:
-preparation produces tentative material without history or knowledge changes;
+`session-recap`, and `knowledge-lore-evolution`, coordinated through a
+`WorkflowRequest` aggregate whose deliverables wrap independent operations.
+Preparation produces tentative material without history or knowledge changes;
 recap records confirmed actual play; knowledge/lore evolution applies explicit
 DM judgments or established world changes, including outside-session events.
-Each workflow activates `vault-orientation`, consumes the canonical shared
-reference, and uses the established prepare/preview/apply operation pattern
-when script-backed reads or writes are needed. Reuse the PowerShell runtime for
-exact-vault caller confirmation, path containment, freshness, approval binding,
-atomic writes, and structured failure results. Update the plugin inventory and
-acceptance suite, plus directly related architecture and user documentation.
+An optional read-only player-delivery deliverable uses the separate
+`player.delivery` operation and contract; it is not a campaign write or a side
+effect of another operation. Each workflow activates `vault-orientation`,
+consumes the canonical shared reference, and uses independent
+prepare/preview/apply operations for writes. Runtime target states are exactly
+`applied`, `unchanged`, `failed`, or `remaining`; deliverable states and final
+partial results use the separate public deliverable status model. Every write
+requires a preview, with approval exempted only for one explicitly requested,
+preparation-note create/edit at apply when every narrow exception predicate
+holds. Shared runtime behavior—aggregate orchestration, immediate revalidation,
+approval classification, contradiction primitives, and player safety—is
+Foundation. Update the plugin inventory and acceptance suite, plus directly
+related architecture and user documentation.
 
 ## Technical Context
 
@@ -65,15 +73,28 @@ duplicating its live MCP checks. Script-backed requests require truthful,
 same-vault `callerPreflight`. Never rewrite run adventure plans, infer missing
 events, silently resolve contradictions, create folders or profile entries by
 assumption, expose DM-only facts in player-facing output, or apply stale
-previews. Any actual-play, established-lore, knowledge, multi-note, destructive,
-or continuity-changing proposal requires preview and later explicit DM
-approval. A clear page-local preparation edit remains approval-free.
+previews. Every proposed write requires an immutable preview. Later explicit DM
+approval is required for every write except, at apply only, one clearly
+requested preparation-note create/edit that is unambiguously preparation-only,
+page-local, and non-continuity-changing; that exception never waives preview.
+Inputs, targets, boundaries, and safety must be revalidated immediately before
+use or delivery. Player delivery is a separate read-only deliverable and cannot
+be reported as applied.
 
-**Scale/Scope**: One campaign and one active group per vault. One request can
-produce multiple labeled deliverables, but blocked changes remain unapplied
-while safe unblocked drafts may be returned. Multiple-campaign routing,
-fresh-campaign cleanup, automatic contradiction resolution, vault migration,
-dynamic template execution, and bulk reorganization are out of scope.
+**Scale/Scope**: One campaign and one active group per vault. One
+`WorkflowRequest` can aggregate multiple typed deliverables, but it does not
+make their operations atomic or share their preparation, preview, approval, or
+result. Runtime target outcomes are reported exactly as `applied`, `unchanged`,
+`failed`, or `remaining`; deliverables use `available`, `applied`, `unchanged`,
+`blocked`, `failed`, or `not-attempted`. Safe independent outputs may be
+available while dependent or unrelated changes remain unapplied, with partial
+completion explicit. Optional `player.delivery` output is read-only and
+separately safety-checked. The public adapter preserves each exact Feature 003
+target `{ path, outcome }` result and adds normalized `targetStates` for
+`applied`, `unchanged`, `failed`, and `remaining`; it does not redefine the
+Feature 003 wire contract. Multiple-campaign routing, fresh-campaign cleanup,
+automatic contradiction resolution, vault migration, dynamic template
+execution, and bulk reorganization are out of scope.
 
 ## Constitution Check
 
@@ -104,7 +125,7 @@ specs/007-session-lore-workflows/
 │   ├── preparation-workflow-contract.md
 │   ├── recap-workflow-contract.md
 │   ├── knowledge-lore-contract.md
-│   └── session-workflow-common-contract.md
+│   └── session-workflow-common-contract.md  # includes optional player.delivery contract
 ├── checklists/
 │   └── requirements.md
 └── tasks.md
@@ -139,6 +160,8 @@ skills/
 tests/
 └── powershell/
     ├── Invoke-Tests.ps1
+    ├── TestHelpers.psm1
+    ├── SessionWorkflow.Tests.ps1
     ├── SessionPreparation.Tests.ps1
     ├── SessionRecap.Tests.ps1
     └── KnowledgeLoreEvolution.Tests.ps1
@@ -149,19 +172,26 @@ docs/architecture.md
 
 **Structure Decision**: Add three immediate-child skills matching the
 repository's candidate workflow boundaries. Each owns its instructions and a
-shipped prepare/preview/apply entry point, while reusable operation mechanics
-stay in the existing vault-orientation runtime directory. No agent, hook, MCP
-registration, or plugin manifest field is added. Runtime operation names are
-fixed in the contracts and registered in the shared operation registry.
+shipped prepare/preview/apply entry point. The aggregate `WorkflowRequest`
+orchestrates independent deliverable operations, including optional read-only
+`player.delivery`; it never substitutes for any operation's own lifecycle.
+Aggregation, immediate version/target/boundary revalidation, approval
+classification, contradiction primitives, and player-safety behavior are
+shared Foundation in the existing vault-orientation runtime directory and are
+implemented before workflow-specific integration. Target application reports
+the exact runtime states, while workflow aggregation preserves the distinct
+deliverable states. No agent, hook, MCP registration, or plugin manifest field
+is added. Runtime operation names are fixed in the contracts and registered in
+the shared operation registry.
 
 ## Constitution Check (Post-Design)
 
 | Principle | Result | Design evidence |
 |---|---|---|
-| I. Preserve the Plugin Architecture | PASS | Three portable immediate-child skills, no component-path manifest additions, no placeholder integrations. |
+| I. Preserve the Plugin Architecture | PASS | Three portable immediate-child skills reuse Foundation runtime behavior under `vault-orientation`; no component-path manifest additions or placeholder integrations are introduced. |
 | II. Keep the Campaign Vault Separate | PASS | Inputs and writes are vault-relative or normalized in-vault paths with final containment checks; plugin resources remain under their owning skills. |
-| III. Preserve Campaign Continuity and User Control | PASS | Operations distinguish preparation from facts, stop on conflicts, preserve adventure plans, and bind exact preview approval. |
-| IV. Respect Character Knowledge and Player Safety | PASS | Explicit knowledge audiences, exceptions, evolution state, provenance rules, and delivery-time player-safety filtering are first-class contract data. |
+| III. Preserve Campaign Continuity and User Control | PASS | Independent operations distinguish preparation from facts, stop on conflicts, preserve adventure plans, immediately revalidate consumed state, and bind every write to an exact preview; approval may be omitted only for one explicit qualifying preparation-note create/edit at apply. Runtime `applied`, `unchanged`, `failed`, and `remaining` outcomes remain distinct from deliverable aggregation. |
+| IV. Respect Character Knowledge and Player Safety | PASS | Explicit knowledge audiences, exceptions, evolution state, and provenance rules are first-class contract data. Optional `player.delivery` is a separate read-only operation whose final content and boundary are safety-checked immediately before delivery and never reported as applied. |
 | V. Distinguish Proposals from Implemented Behavior | PASS | Artifacts separate operation contracts, synthetic acceptance coverage, and optional installed-client qualification. |
 
 **Post-design gate result**: PASS. No constitution violation needs a complexity

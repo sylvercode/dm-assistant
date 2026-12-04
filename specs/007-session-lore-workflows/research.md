@@ -22,44 +22,72 @@
   - Inline skill guidance with only direct writes was rejected because it would
     bypass tested safe-operation safeguards.
 
-### Shared preflight and skill activation
+### Foundation-owned shared runtime and ordering
 
-- **Decision**: Each skill requires activation of the existing
-  `vault-orientation` skill, follows its ordered sequence, and loads the
-  canonical `VAULT-REFERENCE.md` plus designated vault-local guidance before
-  reading campaign notes. Script-backed operations consume a truthful
-  `callerPreflight` supplied only after live dependency and exact-vault
-  authorization checks.
-- **Rationale**: Exact-vault authorization, dependency readiness, guidance
-  loading, campaign/group establishment, and audience determination are
-  shared controls. Duplicating them in workflow-specific skills would drift
-  from the authoritative contract.
+- **Decision**: The Foundational phase owns the closed shared request/result
+  parser, fixed operation registry, pre-note orchestration, version and preview
+  binding, deterministic target application, result aggregation, and shared
+  player-safety operation in the existing `vault-orientation` runtime
+  modules. Workflow skills remain entry points and domain refinements. Before
+  any story-specific implementation is enabled, the Foundation must pass the
+  shared sequence: establish the exact vault; verify declared dependencies and
+  exact-vault authorization; load shared and vault-local guidance; establish
+  campaign/group and audience; select and version relevant sources; construct
+  independent deliverable operations; evaluate explicit dependencies; aggregate
+  terminal results; and only then permit targeted writes under the contracted
+  preview/approval rules.
+- **Rationale**: One Foundation owner prevents the three workflows from
+  redefining authorization, operation identity, freshness, status semantics,
+  or application order. A blocking foundational phase also makes the
+  workflow-specific stories consume one qualified contract rather than
+  compete to establish it.
 - **Alternatives considered**:
-  - Let each skill perform its own MCP checks; this duplicates the shared
-    owner contract and raises drift risk.
-  - Let PowerShell authenticate MCP independently; this contradicts the
-    established caller/runtime boundary.
-  - Continue after unresolved preflight with best-effort read-only access;
-    blocked dependencies must fail closed before note access.
+  - Duplicating shared checks in each workflow was rejected because the
+    implementations would drift.
+  - Letting each story introduce only the runtime behavior it needs was
+    rejected because envelope, approval, freshness, containment, and result
+    semantics are cross-cutting prerequisites.
+  - Letting PowerShell perform live MCP authorization or allowing unresolved
+    preflight to continue with read-only access contradicts the established
+    caller/runtime boundary and fail-closed requirement.
 
-### Staged operation and preview model
+### Aggregate multi-deliverable operations and exact statuses
 
-- **Decision**: Use the article-authoring precedent of separate `prepare`,
-  `preview`, and `apply` calls. Every stage has an operation-scoped identifier;
-  preview/apply consume immutable versions of every read input and exact target
-  state. Fact-changing operations are registered so `requiresApproval` cannot
-  be downgraded by request data.
-- **Rationale**: The lifecycle creates a human-review boundary, binds approval
-  to exact content and scope, and supports deterministic stale/conflict
-  results. Preparation can remain read-only or create safe page-local material,
-  while recap and world/knowledge changes require continuity approval.
+- **Decision**: Each command accepts one closed `WorkflowRequest` envelope whose
+  ordered `deliverables` may contain several requests. The envelope
+  orchestrates but is not a Feature 003 runtime operation. Every deliverable
+  maps to an independent registered runtime operation with its own inputs,
+  `preparationId`, preview, approval when required, target order, and result.
+  Declared deliverable dependencies control order only; they never share
+  approval, versions, provenance, completion state, or target state. One
+  `WorkflowResult` contains one ordered deliverable result and one independent
+  runtime `operationResults` record per attempted or terminally blocked
+  deliverable. Runtime target states are exactly `applied`, `unchanged`,
+  `failed`, and `remaining`; runtime completion is exactly `complete`,
+  `not completed`, or `partially completed`; deliverable states are exactly
+  `available`, `applied`, `unchanged`, `blocked`, `failed`, and
+  `not-attempted`; aggregate states are exactly `complete`,
+  `partially completed`, and `blocked`. The aggregate is `complete` only when
+  every deliverable is `available`, `applied`, or `unchanged`;
+  `partially completed` when successful and non-successful deliverables both
+  occur; and `blocked` when none succeeds. Runtime `partially completed` is
+  reserved for apply behavior in which an earlier target changed before a
+  later target failed.
+- **Rationale**: Independent operations preserve the authority boundary of
+  recap, lore, knowledge, preparation, and delivery while allowing one user
+  request to report honest partial completion. Separate status domains prevent
+  an applied target, a blocked deliverable, and a partial aggregate from being
+  conflated into one success-shaped result.
 - **Alternatives considered**:
-  - A single combined command that also writes was rejected because it weakens
-    review and approval.
-  - A generic free-form operation was rejected because callers could
-    misclassify fact changes and receive a non-approval result.
-  - Refreshing automatically after a conflict was rejected because it could
-    combine old DM decisions with changed notes.
+  - One combined campaign operation was rejected because it would share
+    versions, approval, provenance, and completion across unrelated effects.
+  - Aggregate all-or-none behavior was rejected because it discards safe
+    independent drafts and misrepresents actual partial state.
+  - Reusing the aggregate request ID or one preparation/preview across
+    deliverables was rejected because freshness and approval must remain
+    operation-local.
+  - Collapsing target, operation, deliverable, and aggregate status was
+    rejected because each level has a different terminal meaning.
 
 ### Source relevance and uncertainty
 
@@ -114,47 +142,70 @@
   - Chronology-based automatic reconciliation was rejected because conflicting
     chronology may itself be wrong.
 
-### Player-facing delivery
+### Separate read-only player-delivery contract
 
-- **Decision**: Centralize a final delivery-time safety evaluation in a shared
-  `PlayerSafety` runtime helper. It classifies the explicitly bounded handout or
-  read-aloud content and removes or blocks DM-only facts, revealing links,
-  embeds, and metadata based on explicit DM decisions and authorized context.
-  Any final content change invalidates the safety result.
-- **Rationale**: A single final safety gate gives all three workflows the same
-  boundary and allows focused test coverage for collapsed callouts, hidden
-  content, secret links, and surrounding commentary.
+- **Decision**: Handouts and read-alouds are represented only as independent
+  read-only `player.delivery` deliverables and runtime operations. Each requires
+  an exact audience, intended boundary, versioned source references, and
+  applicable knowledge basis, but has no campaign target, `preparationId`,
+  write preview, or write approval. At the aggregate's requested stage, the
+  shared `PlayerSafety` runtime evaluates the complete final bytes and returns
+  either an `available` result with exact `playerSafety` evidence or a
+  `blocked`/`failed` result with no `safeContent`. A changed final output or
+  boundary invalidates the result and requires another safety evaluation.
+- **Rationale**: A distinct operation makes delivery a projection of already
+  established inputs, not a side effect of recap, knowledge, lore, or
+  preparation writes. Independent read-only state also lets a safe delivery
+  remain available when an unrelated campaign write blocks.
 - **Alternatives considered**:
-  - Each skill performing its own ad hoc filtering increases leakage risk.
-  - Treating callouts or hidden sections as access controls was rejected;
-    only final content matters.
-  - Automatically revealing truth after a knowledge judgment was rejected
-    because knowledge and delivery intent are separate decisions.
+  - Sharing a write operation's preview or approval with delivery was rejected
+    because delivery has different inputs, output boundaries, and no campaign
+    target.
+  - Ad hoc filtering in each skill was rejected because it would create
+    inconsistent final-byte checks.
+  - Treating a hidden section, callout style, or source-note visibility as an
+    access control was rejected; only the checked final bytes may be delivered.
+  - Automatically delivering truth after a knowledge judgment was rejected
+    because knowledge state and delivery intent remain separate decisions.
 
-### Approval and partial completion
+### Mandatory preview and narrow apply-only approval exemption
 
-- **Decision**: A preview is required for actual-play, established-lore,
-  knowledge, multi-note, destructive, restructuring, or continuity changes.
-  Clearly requested single-note preparation-only edits may use the existing
-  page-local exception. Approval binds to a preview digest over operation,
-  targets, content, consumed inputs, and runtime identity. A multi-deliverable
-  request may return safe unblocked drafts as partial completion while every
-  blocked campaign change remains unapplied.
-- **Rationale**: This preserves user control without forcing safe drafts to wait
-  on an unrelated blocked approval item.
+- **Decision**: Every campaign-content write requires an immutable `preview`
+  after read-only `prepare`; there is no direct prepare-to-apply transition.
+  Actual play, established lore, knowledge, multi-note, deletion,
+  reorganization, destructive, or continuity-changing work always requires an
+  explicit later DM approval bound to that exact preview. The sole approval
+  exemption is apply-only and applies only to one clearly requested
+  `preparation-note` create or edit whose complete page-local effect is
+  unambiguously preparation-only and has no continuity impact. That operation
+  still requires preview and may never omit or relax preview, freshness,
+  containment, identity, or write-result checks. A multi-deliverable request
+  may return safe unblocked drafts as partial completion while every blocked
+  campaign change remains unapplied.
+- **Rationale**: Mandatory preview creates a reviewable exact-content boundary
+  for all writes while the narrowly framed exception removes only redundant
+  approval for a provably harmless local preparation edit. Binding remains
+  operation-local and covers targets, content, reason/outcome, inputs, runtime,
+  and output boundary.
 - **Alternatives considered**:
-  - Approve every operation, including one safe preparation edit, would add
-    redundant friction.
-  - Apply all or none for multi-deliverable requests would discard useful
-    non-writing work and makes completion reporting less useful.
+  - Omitting preview for the preparation exception was rejected because
+    approval-free must not mean review-free.
+  - Extending the exception to uncertain, mixed, multi-target, destructive, or
+    fact-changing work was rejected because request data could downgrade a
+    registered operation's authority.
+  - A single preview spanning several unrelated operations was rejected because
+    approval and freshness must bind independently.
+  - Apply-all-or-none across deliverables was rejected because it discards safe
+    work and hides partial state.
 
 ### Multi-target application and failure
 
 - **Decision**: Apply one target at a time with the shared safe writer and stop
-  on the first failure. Return deterministic `applied`, `unchanged`, `failed`,
-  and `remaining` target lists. Do not claim transactional rollback for targets
-  already applied. If the DM directs retry, prepare a new operation from fresh
-  inputs and require a new approval.
+  on the first failure. Return targets in `changedTargets` only when their state
+  is `applied`; return `unchanged`, `failed`, and `remaining` target records in
+  `unchangedTargets`. Do not claim transactional rollback for targets already
+  applied. If the DM directs retry, prepare a new operation from fresh inputs,
+  obtain a new preview, and obtain approval when the operation requires it.
 - **Rationale**: Existing safe-write behavior can guarantee per-target atomicity,
   not cross-file rollback. Explicit partial-state reporting prevents
   success-shaped results and supports recovery.
