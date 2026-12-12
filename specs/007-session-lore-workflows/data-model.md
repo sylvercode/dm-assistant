@@ -31,12 +31,14 @@ database, new note metadata, or persisted workflow records.
 | `note_id` | Stable logical identity of a source or target campaign note. A path may resolve to it, but the resolved version is tracked separately. |
 | `workflow_request_id` | Unique identity for one user request, including all requested deliverables. |
 | `deliverable_id` | Unique within a workflow request. |
+| `approval_id` | Unique identity of one explicit DM approval decision. |
 | `operation_id` | Unique identity for one staged prepare/preview/apply attempt. It identifies one immutable proposal, not a class of change. |
 | `evolution_id` | Unique identity of one applied lore-evolution record. |
 | `judgment_id` | Unique identity of one applied DM knowledge judgment. |
 | `knowledge_entry_id` | Unique identity of a knowledge proposition for a particular subject. |
 | `contradiction_id` | Unique identity of one unresolved set of conflicting accounts. |
 | `preview_id` | Unique identity of one immutable preview. |
+| `review_id` | Unique identity of one human review evidence record. It never authorizes or implies campaign approval. |
 
 ### Truth, proposal, and delivery separation
 
@@ -109,11 +111,44 @@ and operation in the request.
 
 Alternative terminal states:
 
-`checking -> setup-required` (capability missing, incompatible, or unauthorized)  
+`checking -> setup-required` (capability missing, incompatible, or unauthorized)
 `checking -> rejected` (vault/campaign/group cannot be established or a target
 is outside the authorized boundary)
 
 No entity may read campaign notes while `AuthorizedContext` is not `ready`.
+
+### Dependency Diagnostic
+
+A `Dependency Diagnostic` is identified by
+`(workflow_request_id, deliverable_id, dependency_id)`. It is emitted in
+`WorkflowResult.blockedItems` for an unsatisfied direct deliverable dependency.
+
+| Field | Status | Definition |
+|---|---|---|
+| `kind` | Required | Exact value `dependency`. |
+| `deliverable_id` | Required | Blocked dependent deliverable. |
+| `dependency_id` | Required | Specific declared direct dependency. |
+| `dependency_status` | Required | Exact dependency terminal state: `blocked`, `failed`, or `not-attempted`. |
+| `message` | Required | Non-secret, actionable setup or readiness diagnostic. |
+
+The exact public shape is:
+
+```json
+{
+  "kind": "dependency",
+  "deliverableId": "blocked dependent deliverable",
+  "dependencyId": "specific declared dependency",
+  "dependencyStatus": "blocked | failed | not-attempted",
+  "message": "non-secret diagnostic"
+}
+```
+
+One record is emitted for each unsatisfied direct dependency. The diagnostic
+does not borrow state from an undeclared or transitive dependency and does not
+replace the direct dependency's own result. Dependency diagnostics never
+include campaign-note bodies, absolute private paths, credentials, tokens, or
+unrelated tool output. Non-dependency blocks use the separate closed
+`{ kind: "deliverable", deliverableId, completionCode, message }` shape.
 
 ---
 
@@ -137,6 +172,7 @@ A `ConsumedInput` is identified within an operation by
 | `role` | Required | `adventure`, `lore`, `rule`, `group-knowledge`, `character-knowledge`, `session`, `guidance`, or `other-confirmed`. |
 | `consumed_scope` | Required | Exact portion or boundary used from the note. |
 | `content_digest` | Required for staged operations | Immutable digest of consumed content or consumed scope. |
+| `relevance_classification` | Required | Exact `Source Relevance Classification` for this candidate or selected source. |
 | `audience` | Optional | Audience classification such as `dm`, `character`, `group`, or `player-safe`. |
 | `selected_at` | Required | Time the version was observed. |
 
@@ -169,6 +205,29 @@ Stale termination:
 Unclear candidates do not progress automatically:
 
 `candidate -> awaiting-selection -> selected|discarded`
+
+### Source Relevance Classification
+
+Every candidate source receives one classification in request order before
+content interpretation.
+
+| Field | Status | Definition |
+|---|---|---|
+| `operation_id` | Required | Operation evaluating the candidate. |
+| `candidate_ref` | Required | Exact proposed `{ identity, path }` record. |
+| `classification` | Required | `established` or `unestablished`. |
+| `selection_basis` | Conditional | Required for `established`: `explicit-dm-path`, `confirmed-profile-mapping`, `confirmed-guidance-mapping`, `exact-request-identity`, or `unambiguous-direct-relationship`. |
+| `basis_evidence` | Conditional | Required for `established`; identifies the exact link, mapping, requested identity/term, or relationship without exposing unrelated note content. |
+| `request_order` | Required | Zero-based ordinal in the original request; classification does not reorder candidates. |
+| `blocking` | Required | True when an `unestablished` role can affect the deliverable. |
+| `diagnostic_code` | Conditional | `AMBIGUOUS_CONTEXT` when `blocking` is true. |
+
+Canonical identity/path pairs are deduplicated without changing the order of
+their first occurrence. Folder location, same-folder membership, proximity,
+name similarity, and broad thematic similarity never establish relevance or
+break a tie. A blocking `unestablished` classification prevents only the
+affected deliverable from progressing and requires explicit DM selection
+rather than a thematic scan or ranked candidate list.
 
 ---
 
@@ -248,7 +307,7 @@ plans.
 |---|---|---|
 | `session_id` | Required | Session whose actual play is recorded. |
 | `authorized_context` | Required | Scope of the record. |
-| `confirmed_outcomes` | Required | Outcomes explicitly reported or confirmed by the DM. |
+| `confirmed_outcomes` | Required | Ordered exact `Confirmed Outcome` records explicitly reported or confirmed by the DM. |
 | `preparation_classifications` | Optional | Retained preparation items labeled `used`, `unused`, or `superseded`, with each `used` item mapped to one or more confirmed outcome identities. |
 | `omissions_or_ambiguities` | Required | Missing or ambiguous matters not written as outcomes; may be an explicit empty collection. |
 | `related_evolution_ids` | Optional | Lore evolutions whose source event is this session. |
@@ -278,6 +337,34 @@ plans.
 6. A source DM report alone is not proof that an unmentioned preparation item
    was used.
 
+### Confirmed Outcome and Direct DM Confirmation
+
+A `Confirmed Outcome` has exactly these public fields:
+
+| Field | Status | Definition |
+|---|---|---|
+| `outcome_id` | Required | Unique identity of the actual-play outcome. |
+| `summary` | Required | Factual non-empty summary of the confirmed outcome. |
+| `confirmation` | Required | Exact `Direct DM Confirmation` object; absence, a bare label, default, or inference is invalid. |
+
+A `Direct DM Confirmation` is a first-class source object for an outcome or
+other DM-confirmed basis. It has exactly:
+
+```json
+{
+  "kind": "dm-confirmed",
+  "sourceIdentity": "selected source or direct-DM authority identity",
+  "recordedBasis": "non-empty recorded DM confirmation or explicit basis"
+}
+```
+
+For a selected source, `sourceIdentity` identifies one exact versioned
+`Consumed Input`. A direct DM confirmation instead uses an explicit non-empty
+direct-DM authority identity; that identity is never inferred from the actor,
+file location, prior approval, or tool permission. `recordedBasis` contains the
+actual confirmation statement or reason. `kind` alone, absence, a summary,
+preparation text, prior preview, or inferred outcome is not confirmation.
+
 ### Lifecycle
 
 `no-record -> draft -> awaiting-clarification | awaiting-approval -> applied`
@@ -305,30 +392,51 @@ state while preserving its prior context.
 |---|---|---|
 | `evolution_id` | Required | Stable identity of the evolution. |
 | `authorized_context` | Required | Scope of the lore change. |
+| `fact_id` | Required | Stable explicitly established lore identity used by `lore:<factId>`. |
 | `lore_subject` | Required | World fact, entity, location, event state, or relationship that changed. |
 | `prior_context_ref` | Required | Reference to the earlier established context that remains preserved. |
 | `prior_state` | Required | Prior state as established at the consumed version. |
 | `new_state` | Required | Explicitly established new state. |
-| `change_basis` | Required | DM-confirmed reason or established event, not inferred chronology. |
-| `session_provenance` | Conditional | Required when exactly one applicable session is the event source; absent only when DM confirms no applicable session. |
+| `change_basis` | Required | Exact `{ kind: "dm-confirmed", sourceIdentity, recordedBasis }` confirmation object. `sourceIdentity` is one selected source or an explicit direct-DM authority identity. |
+| `lore_target` | Required | Exactly one `Change Target` whose stable identity is `lore:<factId>`; its path is explicit and explicit-unique within the operation. |
+| `provenance` | Required | Exact single-session or explicit-none provenance object; never omitted or represented by candidates. |
 | `source_input_versions` | Required | Prior lore and all other consumed versions. |
-| `session_selection` | Conditional | `single`, `none-confirmed`, or `ambiguous` while unresolved. |
 | `uncertainties` | Required | Explicit unknowns and contradictions considered; may be empty. |
 | `state` | Required | Lifecycle state. |
 
-### Session provenance value
+### Lore provenance value
 
-`session_provenance` contains:
+`provenance` is exactly one of:
 
-| Field | Status | Definition |
-|---|---|---|
-| `session_id` | Required within provenance | The single applicable session. |
-| `source_scope` | Required | Exact actual-play event or outcome that establishes the change. |
-| `selection_basis` | Required | Explicit relationship that makes this session applicable. |
+```json
+{
+  "kind": "session",
+  "sessionIdentity": "stable session identity",
+  "sessionPath": "vault-relative/path.md",
+  "sourceScope": "exact actual-play event or outcome",
+  "selectionBasis": "explicit relationship making the session applicable"
+}
+```
+
+or:
+
+```json
+{
+  "kind": "none",
+  "reason": "explicit DM confirmation that no session applies"
+}
+```
+
+`kind: "none"` is present only after explicit DM confirmation. Missing
+provenance, candidate session arrays, inferred `none`, or placeholder links are
+invalid.
 
 ### Relationships
 
 - References one prior lore state and creates a successor state.
+- Owns exactly one stable `lore:<factId>` target. Additional or duplicate lore
+  targets are invalid for one `Lore Evolution`; split a request affecting
+  another fact into another independently previewed and approved deliverable.
 - May reference zero or one `Session Record`; it must never collect candidate
   sessions as if they were provenance.
 - May be related to a `Knowledge Judgment`, but the lore state and character
@@ -340,14 +448,20 @@ state while preserving its prior context.
 1. Prior context remains available and unchanged.
 2. A future intent remains preparation until the DM confirms that the state
    changed.
-3. If zero sessions apply and the DM confirms this, `session_provenance` is
-   absent and no link is invented.
+3. If zero sessions apply and the DM confirms this, `provenance` is the exact
+   `{ kind: "none", reason }` object and no session link is invented.
 4. If multiple sessions could apply, the entry remains unapplied and the DM must
    select one session or explicitly confirm none. Candidate links are not saved.
 5. Conflicting chronology does not by itself establish evolution or applicable
    provenance.
 6. Established-lore change always requires preview and later approval.
 7. Evolution never overwrites run adventure plans.
+8. The `lore_target` identity must equal `lore:<factId>` for the evolution's
+   stable `factId`; duplicate logical facts, path duplicates, or additional
+   target identities invalidate the proposal.
+9. `change_basis.recordedBasis` must carry the DM's actual reason or confirmation;
+   a source path, bare `kind`, unrecorded assertion, or inferred chronology is
+   insufficient.
 
 ### Lifecycle
 
@@ -386,7 +500,7 @@ decision and need not reference a session or evidence trail.
 | `proposition` | Required | Fact, rumor, or mistaken belief being judged. |
 | `scope_kind` | Required | `individual`, `subset`, or `group`. |
 | `subject_ids` | Required | Explicit character identities and, for group scope, the group identity. Person identities are invalid subjects. |
-| `exceptions` | Required | Explicit character identities excluded or carrying a different state; may be an explicit empty collection. |
+| `exceptions` | Required | Ordered unique `Knowledge Exception` objects with explicit scope IDs, kind, and conditional replacement status; may be an explicit empty collection. |
 | `knowledge_status` | Required | `known`, `rumor`, `mistaken-belief`, or `does-not-know`, as applicable. |
 | `underlying_truth_ref` | Conditional | DM-facing reference required for a rumor or mistaken belief when an underlying truth is known. |
 | `authority` | Required | Always `dm-explicit` for this entity. |
@@ -462,17 +576,32 @@ entry for the same identity.
 ### Knowledge Exception identity and fields
 
 A `Knowledge Exception` is identified by
-`(group_entry_id, character_id, proposition_identity)`.
+`(scope_id, proposition_identity)`.
 
 | Field | Status | Definition |
 |---|---|---|
 | `exception_id` | Required | Logical exception identity. |
-| `group_entry_id` | Required | Group knowledge entry qualified by the exception. |
-| `character_id` | Required | Explicitly affected character. |
-| `exception_kind` | Required | `excluded`, `uninformed`, or `different-status`. |
-| `replacement_status` | Conditional | Required for `different-status`; uses the knowledge-status vocabulary. |
+| `scope_id` | Required | Exact character or group target identity: `character:<subjectId>` or `group:<groupId>`. The operation resolves this to an explicit scoped subject; person identities are invalid. |
+| `kind` | Required | `excluded`, `uninformed`, or `different-status`. |
+| `replacement_status` | Required | Exact `null` for `excluded` and `uninformed`; otherwise one of `known`, `rumor`, `mistaken-belief`, or `does-not-know`. |
+| `proposition_identity` | Required | Stable identity of the knowledge proposition affected. |
 | `judgment_id` | Required | Judgment establishing the exception. |
 | `state` | Required | `active` or `superseded`. |
+
+The exact public exception object is:
+
+```json
+{
+  "scope": "character:<subjectId> | group:<groupId>",
+  "kind": "excluded | uninformed | different-status",
+  "replacementStatus": "known | rumor | mistaken-belief | does-not-know | null"
+}
+```
+
+The record is unique by `scope`; no separate subject ID, short string form,
+inferred replacement, reason field, or truth reference is accepted.
+`proposition_identity`, `judgment_id`, and `state` are operation/domain evidence
+associated with the exact public object, not public members of it.
 
 ### Validation rules
 
@@ -481,12 +610,15 @@ A `Knowledge Exception` is identified by
 2. An active exception must name a character belonging to the scoped group at
    the approved effective context.
 3. An exception cannot silently be broadened from absence to uninformedness or
-   vice versa; the DM judgment must state it.
+   vice versa; the DM judgment must state its exact `kind`.
 4. No exception is created for an unstated possible member.
 5. Supersession preserves prior entries as historical source context rather than
    treating deleted/overwritten text as never having existed.
 6. A knowledge entry's truth classification cannot leak through a player-facing
    `exception`, `underlying_truth_ref`, or metadata field.
+7. `scope_id` must contain exactly the affected character or group target
+   identity, with no duplicate or unrelated identity; neither a person identity
+   nor natural language is accepted as a scope.
 
 ### Lifecycle
 
@@ -611,12 +743,12 @@ campaign source record and not a side effect of another deliverable's write.
 | `audience` | Required | Explicit player, character set, group, or public boundary. |
 | `intendedBoundary` | Required | Exact source boundary approved for player use. |
 | `draft_content` | Required | Candidate content before final filtering. |
-| `safeContent` | Conditional | Required for `ready-for-delivery`; exact filtered bytes/content delivered to players. |
+| `safeContent` | Conditional | Exact filtered bytes/content for `ready-for-delivery`; exactly `null` for a failed/blocked final check. |
 | `sourceRefs` | Required | Versioned inputs from which the candidate was derived. |
 | `knowledgeBasis` | Conditional | Required when content depends on what characters currently know. |
 | `safety_findings` | Required | Detected DM-only facts, revealing links, secret embeds, metadata, and surrounding commentary. |
 | `filter_decisions` | Required | `exclude`, `block`, or `retain` for each finding. |
-| `safetyVersion` | Required before delivery | Identity/digest binding safety evaluation to the exact `safeContent`. |
+| `safetyVersion` | Required before delivery | Identity/digest binding safety evaluation to the exact `safeContent` on success or failed final bytes on failure. |
 | `state` | Required | Lifecycle state. |
 
 The public player-facing artifact uses the exact camelCase fields
@@ -627,6 +759,8 @@ Target` and never persists this read-only content as a consequence of delivery.
 
 Final delivery also includes a `playerSafety` evidence record with exactly:
 
+Successful safety shape:
+
 ```json
 {
   "kind": "handout | read-aloud",
@@ -636,9 +770,26 @@ Final delivery also includes a `playerSafety` evidence record with exactly:
 }
 ```
 
-`playerSafety.checkedVersion` is the final `safetyVersion` bound to the exact
-`safeContent`; a read-only draft without this passing final evidence is
-unavailable for player delivery.
+Failed safety shape:
+
+```json
+{
+  "kind": "handout | read-aloud",
+  "sourceBoundary": "intendedBoundary identity",
+  "checkedVersion": "sha256:<hex>",
+  "passed": false
+}
+```
+
+Both shapes contain exactly those four fields, and
+`playerSafety.checkedVersion` equals `safetyVersion`. On success, that version
+binds to the exact `safeContent`. On failure, the deliverable is `blocked`,
+`safeContent` is `null`, and the record identifies the failed final-byte
+evaluation; no partial or filtered unsafe fragment is returned. A read-only
+draft without complete final evidence is unavailable for player delivery. If
+no complete candidate can be constructed for a safety evaluation, the result
+is `blocked`, `safeContent` is `null`, and `playerSafety` is omitted rather
+than claiming a failed check that did not run.
 
 ### Relationships
 
@@ -720,6 +871,33 @@ The narrow preparation-note exception follows
 `previewed -> approval-exempt -> applied | unchanged | failed | remaining`;
 it never omits `previewed`.
 
+### Exact no-op outcome
+
+There is no separate no-op payload. A target is `unchanged` only when the
+reviewed resulting bytes already equal the exact proposed target state. In that
+case the apply stage persists no bytes and preserves the Feature 003 wire
+result exactly:
+
+```json
+{
+  "completionStatus": "complete",
+  "completionCode": "NO_CHANGES",
+  "changedTargets": [],
+  "unchangedTargets": [
+    {
+      "path": "vault-relative/path.md",
+      "outcome": "unchanged"
+    }
+  ],
+  "remainingWork": []
+}
+```
+
+The workflow adapter adds the matching normalized
+`{ identity, path, state: "unchanged", message }` `targetStates` entry, and the
+deliverable is `unchanged`, never `available`. `NO_CHANGES` does not mean a
+write was skipped for uncertainty, denial, stale state, or a missing approval.
+
 ---
 
 ## 12. Change Preview and Approval
@@ -750,18 +928,33 @@ A `Change Preview` is identified by `preview_id` and belongs to one
 
 ### Approval identity and fields
 
-An `Approval` is an explicit later DM decision attached to exactly one
-`preview_id`.
+Approval evidence is an explicit later DM decision attached to exactly one
+`preview_id`. It has exactly:
 
 | Field | Status | Definition |
 |---|---|---|
 | `approval_id` | Required | Unique approval decision identity. |
 | `preview_id` | Required | Exact preview approved. |
-| `preview_digest` | Required | Digest confirmed by the approval binding. |
+| `digest` | Required | Exact immutable preview digest confirmed by the approval binding. |
 | `decision` | Required | `approved` or `rejected`. |
 | `approved_at` | Required | Point at which the later approval/rejection occurred. |
 | `actor` | Required | DM actor or authenticated approval authority. |
 | `state` | Required | `valid`, `consumed`, `expired`, `superseded`, or `rejected`. |
+
+When an apply carries `approvedPreviewId`, the public request contains the
+closed `approvalEvidence` object exactly:
+
+```json
+{
+  "actor": "authenticated DM or approval authority identity",
+  "approvedAt": "later RFC 3339 UTC approval time"
+}
+```
+
+`approvalEvidence` is required with `approvedPreviewId`, forbidden when approval
+is omitted or withdrawn, and is not acceptance authority by itself. The
+workflow resolves it into the full approval record above, binding `approval_id`,
+`preview_id`, `digest`, `decision`, `approved_at`, `actor`, and `state`.
 
 ### Validation rules
 
@@ -778,7 +971,8 @@ An `Approval` is an explicit later DM decision attached to exactly one
    intended outcome, operation type, and runtime identity.
 6. Any change to affected notes, proposed content, source/reason, scope, intended
    outcome, operation, or consumed version invalidates the approval and requires
-   a new preview.
+   a new preview. The carried `digest` must equal the freshly regenerated
+   immutable preview digest.
 7. Applying with no required approval, an approval for another digest, or stale inputs is
    rejected before writes.
 8. A single approval may cover several targets in one preview, but per-target
@@ -825,6 +1019,11 @@ language or process boundary.
 #### Identity
 
 `WorkflowRequest` is identified by `workflow_request_id`.
+`SessionWorkflow`, shared by the Foundation in
+`skills/vault-orientation/scripts/SessionWorkflow.psm1`, is the single
+aggregate owner. Skill entry points refine only their operation payloads; they
+do not implement separate aggregate engines, merge operations, or share
+preparation, preview, approval, provenance, version, or target state.
 
 #### Fields
 
@@ -838,6 +1037,13 @@ language or process boundary.
 | `consumed_inputs` | Conditional | Required once note access occurs. |
 | `state` | Required | `received`, `checking-context`, `blocked-before-access`, `running`, or `completed-with-results`. |
 
+This section names internal domain state, not additional public request
+members. The closed public wire request is exactly
+`{ workflowRequestId, vaultRoot, callerPreflight, campaignGroup, deliverables }`;
+`authorized_context`, `request_text_or_intent`, `preflight_snapshot`,
+`consumed_inputs`, and `state` are derived runtime state used to validate and
+aggregate it.
+
 ### Deliverable Request
 
 `Deliverable Request` is a request-local value identified by `deliverable_id`.
@@ -845,19 +1051,49 @@ language or process boundary.
 | Field | Status | Definition |
 |---|---|---|
 | `deliverable_id` | Required | Unique within the workflow request. |
-| `deliverable_kind` | Required | `preparation`, `recap-draft`, `session-record-change`, `lore-evolution`, `knowledge-judgment`, `contradiction-report`, `player-handout`, `read-aloud`, or another explicitly contracted kind. |
+| `deliverable_kind` | Required | Internal normalized kind corresponding to the public `kind`: `preparation`, `session-record-change`, `lore-evolution`, `knowledge-judgment`, `handout`, or `read-aloud`. Internal reports such as contradiction findings are result details, not public deliverables. |
 | `intent_scope` | Required | Exact local subject and desired result. |
 | `dependencies` | Required | Ordered `deliverable_id` values that must reach an acceptable terminal state first; use an empty array when none. Never inferred and always cycle-free. |
-| `operation_id` | Required | Identity of the independent Feature 003 prepare/preview/apply operation for this deliverable. Operations are not shared or substituted across deliverables. |
+| `operation_id` | Required | Fixed operation identity for this deliverable: `session.prepare`, `session.recap`, `lore.evolution`, `knowledge.judgment`, or `player.delivery`. Operations are not shared or substituted across deliverables. |
 | `requires_campaign_write` | Required | Whether this deliverable proposes persistent campaign-content change. |
 | `state` | Required | `pending`, `running`, `blocked`, `available`, `applied`, `unchanged`, `failed`, or `not-attempted`. |
 
+`requested_deliverables` maps to the public `deliverables` array. Each closed
+public record is exactly
+`{ deliverableId, kind, dependencies, requiresCampaignWrite, operation, request }`;
+the data-model `deliverable_id`, `deliverable_kind`, `operation_id`, and
+`intent_scope` identify its public and internal counterparts. `state` is
+internal aggregate lifecycle state, not an additional wire field.
+
 One `WorkflowRequest` orchestrates the requested deliverables but does not make
-them one atomic operation. Each deliverable maps to one independently prepared,
-previewed, approved if required, and applied Feature 003 operation. Dependency
-failure blocks only dependent deliverables; independent deliverables may still
-complete. Read-only player-facing output is its own deliverable and operation,
-not a variant of a campaign write.
+them one atomic operation. Every write deliverable maps to one independently
+prepared, previewed, approved if required, and applied Feature 003 operation.
+The read-only `player.delivery` operation is evaluated directly as a bounded
+delivery and has no `preparationId`, write preview, approval, or campaign
+target. Dependency failure blocks only dependent deliverables; independent
+deliverables may still complete.
+
+### Exact aggregate combinations
+
+An aggregate owner admits only the following combinations:
+
+| Entry point | Exact combination |
+|---|---|
+| `session-preparation` | Exactly one `session.prepare` deliverable plus zero or more independent `player.delivery` deliverables. |
+| `session-recap` | Exactly one `session.recap` deliverable, zero or more independently requested `knowledge.judgment` deliverables, zero or more independently requested `lore.evolution` deliverables, and zero or more independent `player.delivery` deliverables. |
+| `knowledge-lore-evolution` | One or more total `knowledge.judgment` and/or `lore.evolution` deliverables plus zero or more independent `player.delivery` deliverables. |
+
+No entry point substitutes or implicitly inserts an operation from another
+workflow. Preparation cannot acquire fact-changing operations; recap
+consequences remain independent deliverables and never become part of the recap
+operation. Each admitted campaign-write deliverable has its own operation
+preparation, preview, approval, target order, and result.
+
+`dependencies` are ordered, explicit, unique, acyclic `deliverable_id`
+references. A dependency schedules validation only: it never transfers
+approval, freshness, provenance, content, state, or target outcome. A failed
+dependency blocks only dependent deliverables and yields a diagnostic on
+`blockedItems`; independent safe deliverables continue.
 
 ### Workflow Result
 
@@ -872,8 +1108,8 @@ not a variant of a campaign write.
 | `workflow_request_id` | Required | Matching request. |
 | `overall_status` | Required | `complete`, `partially completed`, or `blocked`, matching the public workflow result. |
 | `deliverables` | Required | One result per requested deliverable, in request order. |
-| `operation_results` | Required | One independent Feature 003 wire result plus normalized `targetStates` adapter per attempted or terminally blocked operation deliverable, including read-only `player.delivery`. |
-| `blocked_items` | Required | Campaign changes or deliverables left unapplied or unavailable due to clarification, approval, stale state, containment, or conflict. |
+| `operation_results` | Required | One independent Feature 003 wire result plus normalized `targetStates` adapter per attempted or preflight-terminally-blocked operation, including `player.delivery`; a scheduler `not-attempted` deliverable has no synthetic operation result. |
+| `blocked_items` | Required | Campaign changes or deliverables left unapplied or unavailable due to clarification, approval, stale state, containment, conflict, or dependency; dependency blocks use exact `Dependency Diagnostic` fields. |
 | `conflicts` | Required | Deterministic source, target, and approval conflicts. |
 | `partial_label` | Conditional | Required when `overall_status = partially completed`; identifies which deliverables are available and which changes remain blocked. |
 
@@ -890,7 +1126,8 @@ top-level array.
 | `deliverable_id` | Required | Matching requested deliverable. |
 | `status` | Required | `available`, `applied`, `unchanged`, `blocked`, `failed`, or `not-attempted`, matching the public workflow result. |
 | `artifact_or_summary` | Conditional | Required for available/applied results and for an unchanged result when a summary is needed to explain no change. |
-| `playerSafety` | Conditional | Required for a successfully available player-facing result; exact final evidence `{ kind, sourceBoundary, checkedVersion, passed: true }`. |
+| `safeContent` | Conditional | Required as the exact complete string for available player delivery and as `null` for a failed/blocked safety result; never contains a partial unsafe fragment. |
+| `playerSafety` | Conditional | Required for available or evaluated blocked player-facing delivery: exact success `{ kind, sourceBoundary, checkedVersion, passed: true }` or failure `{ kind, sourceBoundary, checkedVersion, passed: false }`; omitted when no complete candidate was evaluable. |
 | `block_reason` | Conditional | Required for `blocked`; identifies clarification, approval, freshness, contradiction, authorization, or dependency. |
 | `operation_id` | Required | Matching independent Feature 003 operation named by the request. |
 | `is_partial_completion` | Required | True when this deliverable has an `available`, `applied`, or `unchanged` result and another requested deliverable is blocked or otherwise not applied. |
@@ -944,6 +1181,67 @@ deliverables `blocked`, `failed`, or `not-attempted` (not applied) becomes:
 
 Every blocked campaign-content target stays `unapplied`, and every available
 safe output is labeled with its exact limitations.
+
+---
+
+## 14. Human Review Evidence for SC-008 and SC-009
+
+Human review evidence is distinct from synthetic acceptance evidence and does
+not itself approve a campaign change. Reviewer identities are anonymous or
+pseudonymous stable labels; campaign content and personal identity are not
+collected in these records.
+
+### SC-008 Preview Usability Review
+
+One review outcome is identified by `(review_run_id, reviewer_id, task_id)`.
+
+| Field | Status | Definition |
+|---|---|---|
+| `review_id` | Required | Unique identity of this evidence outcome. |
+| `review_run_id` | Required | Stable run containing all fixed SC-008 tasks and reviewers. |
+| `reviewer_id` | Required | Non-identifying reviewer label. |
+| `task_id` | Required | Identity of one of the five fixed preview-usability tasks. |
+| `preview_id` | Required | Immutable preview assessed by the outcome. |
+| `required_scopes` | Required | Expected scope identities used only for scoring. |
+| `identified_scopes` | Required | Scope identities the reviewer identified from the preview alone. |
+| `required_reasons` | Required | Expected reason identities used only for scoring. |
+| `identified_reasons` | Required | Reason identities the reviewer identified from the preview alone. |
+| `additional_source_opened` | Required | Boolean; must be `false` for a passing task. |
+| `passed` | Required | True only when every required scope and reason is identified and no additional source note was opened. |
+
+An `SC008ReviewEvidence` run has exactly five reviewers, five fixed tasks per
+reviewer, and 25 outcome records. Its `review_outcome` is `passed` when
+`passing_count >= 23`; 22/25 is 88% and fails the stated at-least-90% criterion. The
+run additionally carries `outcome_count: 25`, `passing_count`, `failure_ids`,
+`reviewed_at`, and `state: verified | unverified | failed`. A reported percentage
+does not replace the explicit counts and per-attempt outcomes; no separate
+per-reviewer pass threshold exists.
+
+### SC-009 End-to-End Review
+
+One fixture outcome is identified by `(review_run_id, reviewer_id,
+fixture_id)`.
+
+| Field | Status | Definition |
+|---|---|---|
+| `review_id` | Required | Unique identity of this reviewer-fixture outcome. |
+| `review_run_id` | Required | Stable run containing all fixed SC-009 fixtures and reviewers. |
+| `reviewer_id` | Required | Non-identifying reviewer label. |
+| `fixture_id` | Required | Identity of one of five representative end-to-end fixtures. |
+| `preparation_completed` | Required | Boolean. |
+| `recap_completed` | Required | Boolean. |
+| `lore_evolution_completed` | Required | Boolean. |
+| `knowledge_judgment_completed` | Required | Boolean. |
+| `player_safe_delivery_completed` | Required | Boolean. |
+| `safeguard_contradiction` | Required | Boolean; `true` when any required workflow step contradicts an applicable campaign safeguard. |
+| `passed` | Required | True only when all five workflow segments complete and `safeguard_contradiction` is false. |
+
+An `SC009ReviewEvidence` run has exactly five reviewers across five fixed
+fixtures, producing 25 outcome records. The run passes only with at least 23/25
+passing outcomes and carries `passing_count`, `failure_ids`, `denominator: 25`,
+`threshold: 23`, `reviewed_at`, and `state: verified | unverified | failed`.
+Rounded percentages, substitute fixtures, additional reviewers, or omitted
+failures cannot change the evidence denominator or threshold.
 
 ---
 

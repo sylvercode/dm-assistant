@@ -26,8 +26,8 @@ preparation.
 
 ## Aggregate deliverables
 
-The exact `WorkflowRequest` envelope is the common contract. This workflow may
-contain at most one `session.prepare` deliverable and zero or more independent
+The exact `WorkflowRequest` envelope is the common contract. This workflow
+contains exactly one `session.prepare` deliverable and zero or more independent
 `player.delivery` deliverables. Its draft-only preparation record is:
 
 ```json
@@ -40,6 +40,13 @@ contain at most one `session.prepare` deliverable and zero or more independent
   "request": {}
 }
 ```
+
+Every player delivery is a separately authored `player.delivery` request. It
+has no `session.prepare` preparation lifecycle, is not inherited from
+preparation, and cannot carry `preparationId`, proposed content, a campaign
+target, a write preview, approval evidence, or withdrawal fields. Preparing
+player-facing draft text is not delivery: a draft becomes a delivery result
+only through that independent operation's requested-stage safety evaluation.
 
 `requiresCampaignWrite` is `false` only when `targets` is `[]`; it is `true`
 when the aggregate contains the one explicit preparation-note write intent,
@@ -183,7 +190,9 @@ or note text beyond what is necessary to understand the change.
 - **Success:** A tentative draft and/or the explicit preparation-note target is
   available/applied. `changedTargets` never contains another note role.
 - **No change:** If the exact tentative state is already present, return
-  `complete` / `NO_CHANGES` and an `available` deliverable.
+  `complete` / `NO_CHANGES` and an `unchanged` deliverable for the reviewed
+  write target. A separate read-only draft remains `available`; no-op
+  persistence is not reported as applied.
 - **Blocked:** Missing preflight, ambiguous source role, unknown audience, a
   target outside the authorized vault, or fact-creating content returns no
   changed target.
@@ -194,4 +203,3 @@ or note text beyond what is necessary to understand the change.
   player-facing boundary is unresolved, return that draft, set the workflow
   aggregate to `partially completed`, and leave the unsafe deliverable
   blocked/unwritten.
-

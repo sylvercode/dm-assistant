@@ -26,8 +26,10 @@ supplied directly by the DM.
 ## Aggregate deliverables
 
 The exact `WorkflowRequest` envelope is the common contract. `deliverables`
-contains the recap write record and optionally one independent player-delivery
-record:
+contains exactly one recap write record, zero or more independently requested
+`lore.evolution` records, zero or more independently requested
+`knowledge.judgment` records, and zero or more independent player-delivery
+records:
 
 ```json
 {
@@ -57,8 +59,25 @@ Payload rules:
 | `session` | Exact `{ identity, label }`, with explicit non-empty values. |
 | `sources` | Ordered exact `{ identity, path, role }` records. |
 | `targets` | Exactly one `{ identity: "session-record", path }`. |
-| `confirmedOutcomes` | Ordered array of exact `{ outcomeId, summary, confirmation: "dm-confirmed", sourceIdentity }`. |
+| `confirmedOutcomes` | Ordered array of exact `{ outcomeId, summary, confirmation }` records. |
 | `preparationDisposition` | Ordered array of exact `{ preparationItemId, status }`, status `used`, `unused`, or `superseded`. |
+
+Each `confirmation` is the exact closed object:
+
+```json
+{
+  "kind": "dm-confirmed",
+  "sourceIdentity": "selected source or direct DM authority identity",
+  "recordedBasis": "non-empty recorded DM confirmation or explicit basis"
+}
+```
+
+`sourceIdentity` must identify a selected `sources` record. A direct DM
+confirmation instead uses its explicit non-empty direct-DM authority identity
+in `sourceIdentity` and records the DM's actual basis in `recordedBasis`; the
+authority identity is not inferred from the actor, file location, or prior
+approval. `kind` alone, absence, a summary, an inferred outcome, or a prior
+preview is not confirmation.
 
 Allowed source roles are `session-preparation`, `session-record`,
 `adventure-plan`, and `outcome-reference`. `adventure-plan` sources are
@@ -72,7 +91,7 @@ established in the explicitly selected authorized outcome source.
 
 ### Separate player-delivery request
 
-An aggregate may additionally request exactly one read-only player-delivery
+An aggregate may additionally request independent read-only player-delivery
 record:
 
 ```json
@@ -107,6 +126,10 @@ intentionally contingent on that exact write. If it has no dependency, delivery
 is independently bounded by the selected source and established knowledge data.
 A blocked recap write does not automatically block that safe independent
 delivery; a declared dependency does.
+
+No player delivery is inherited from the recap, lore, or knowledge
+deliverables. Each is explicit, has no preparation lifecycle or approval
+evidence of its own, and remains outside their proposal/approval records.
 
 ## Preview and apply additions
 
@@ -191,12 +214,13 @@ The player-delivery result adds exactly:
 }
 ```
 
-`playerSafety` is the exact common record with `passed: true`. On a failed
-check, the deliverable is `blocked`, `safeContent` is `null`, and the same
-player-safety record has `passed: false`; `safetyVersion` identifies the failed
-evaluation if one exists, and no partial unsafe bytes are returned. This
-read-only result does not become an approval substitute for the session
-record.
+The success form has the exact common `playerSafety` record with
+`passed: true`. On a completed check that fails, the deliverable is `blocked`,
+`safeContent` is `null`, and the exact failure `playerSafety` record has
+`passed: false`; `safetyVersion` identifies and binds the failed complete
+candidate, and no partial unsafe bytes are returned. If no complete candidate
+exists for evaluation, `playerSafety` is omitted. This read-only result does
+not become an approval substitute for the session record.
 
 The preview proposal includes the complete exact replacement/create content
 and enough source/reason detail for the DM to identify:
@@ -252,4 +276,3 @@ and enough source/reason detail for the DM to identify:
 - **No automatic repair:** After conflict or ambiguity, do not rewrite the
   adventure plan, reconcile accounts, or start a fresh prepare unless the DM
   explicitly directs recovery.
-

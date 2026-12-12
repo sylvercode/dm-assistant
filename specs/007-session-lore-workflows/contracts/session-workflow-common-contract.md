@@ -30,6 +30,12 @@ prepare, preview, exact approval, and result. A read-only player deliverable
 uses the separate `player.delivery` Feature 003 operation, which has no
 campaign target or write approval.
 
+`SessionWorkflow` in the shared foundation is the single owner of aggregate
+validation, dependency scheduling, lifecycle transitions, approval policy,
+result mapping, and partial/terminal aggregation. Skill entry points refine
+operation-specific payloads but do not implement separate aggregate engines or
+create implied deliverables.
+
 The fixed semantic operation IDs are:
 
 | Operation ID | Registration |
@@ -134,6 +140,25 @@ folder. Missing parents are not created; an occupied create target is a
 conflict. A read-only deliverable has no target records and never receives a
 campaign-write target through dependency inheritance.
 
+### Aggregate combinations by owner
+
+The aggregate owner admits only these closed entry-point combinations:
+
+| Entry point | Exact deliverable combination |
+| --- | --- |
+| `session-preparation` | Exactly one `session.prepare` plus zero or more independent `player.delivery` deliverables. |
+| `session-recap` | Exactly one `session.recap`, zero or more independently requested `lore.evolution` deliverables, zero or more independently requested `knowledge.judgment` deliverables, and zero or more independent `player.delivery` deliverables. Lore and knowledge are never consequence fields of the recap. |
+| `knowledge-lore-evolution` | One or more total `knowledge.judgment` and/or `lore.evolution` deliverables, plus zero or more independent `player.delivery` deliverables. |
+
+Unknown combinations, duplicate primary operations, a missing required primary
+operation, preparation or recap deliverables owned by another entry point, and
+implicit operation substitution are `INVALID_REQUEST`. In particular, a
+player delivery is never inherited from a campaign deliverable or dependency;
+it must be an explicit `player.delivery` request with its own inputs and
+boundary. Lore and knowledge deliverables are distinct operations and are
+independently prepared, previewed, approved, applied, and reported even when
+they appear in one recap aggregate.
+
 ## Stage-specific common fields
 
 ### Prepare
@@ -162,6 +187,7 @@ Apply requires `preparationId`, the unchanged `proposedContent`, and:
 | --- | --- |
 | `previewId` | Required and equal to the freshly regenerated exact preview. |
 | `approvedPreviewId` | Required for every always-approval operation. It must equal `previewId`; it may be omitted only by the exact preparation exception documented in the preparation contract. |
+| `approvalEvidence` | Exact `{ actor, approvedAt }`. Required with `approvedPreviewId` and forbidden otherwise. `actor` is the authenticated DM actor or approval authority identity; `approvedAt` is the later RFC 3339 UTC approval time. |
 | `declinedReviewId` | Optional alternative to `approvedPreviewId`. If equal to the current preview, write nothing and return `USER_CANCELLED`. It is invalid together with approval. |
 
 The command regenerates and checks the preview. It is not a resume protocol
@@ -169,6 +195,11 @@ for a partially applied multi-target change: after any apply conflict/failure,
 the DM must direct a fresh prepare/preview cycle from current state.
 Every campaign write, including an approval-free preparation-note write, is
 previewed first. A direct prepare-to-apply transition is `INVALID_REQUEST`.
+`player.delivery` has no prepare, preview, or apply lifecycle of its own: it
+may be evaluated when its aggregate reaches a requested stage, but it never
+accepts `preparationId`, `proposedContent`, `previewId`, approval evidence, or
+withdrawal fields and is never produced from a preparation draft by
+inheritance.
 
 ## Versioned inputs and preparation binding
 
@@ -279,8 +310,10 @@ in `operationResults` as:
 
 `result.errorDetails` is present exactly when required by Feature 003 and is
 otherwise omitted. `operationResults` contains exactly one record for each
-attempted or terminally blocked deliverable operation, including
-`player.delivery`. `result` is the unchanged Feature 003 wire result: target
+attempted or preflight-terminally-blocked deliverable operation, including
+`player.delivery`; a scheduler `not-attempted` deliverable has no operation
+result because no runtime operation was started. `result` is the unchanged
+Feature 003 wire result: target
 records in `changedTargets` and `unchangedTargets` are exact
 `{ path, outcome }` records and use Feature 003 outcomes
 `written`, `deleted`, `unchanged`, `conflict`, `failed`, and `not attempted`.
@@ -308,6 +341,15 @@ Those four workflow target states are not Feature 003 wire outcomes.
 state, never a runtime target state. A later target that was not reached
 because an earlier target failed is `remaining` and belongs to
 `targetStates`, mapped from Feature 003 outcome `not attempted`.
+
+`not-attempted` means no operation attempt began for that deliverable because
+an earlier stop-on-first-failure decision or an unsatisfied declared dependency
+prevented scheduling. It has no synthetic Feature 003 operation result and no
+invented `changedTargets` or `unchangedTargets`; its deliverable `message`
+identifies the exact blocking deliverable or dependency. By contrast, an
+operation that did begin and then stopped before a later target may have that
+target reported as Feature 003 `not attempted` and workflow state `remaining`.
+These are different semantics and must not be substituted for one another.
 
 The six deliverable states have these exact meanings: `available` is a safe
 read-only result; `applied` means the write completed; `unchanged` means the
@@ -364,6 +406,14 @@ Successful preview additionally adds `preview` to each write deliverable:
 understand the change; it is never a substitute for the versioned target
 metadata. Diagnostics do not expose unrelated note bodies or secrets.
 
+An exact no-op apply has deliverable `status: "unchanged"` and no separate
+no-op payload. Its unchanged Feature 003 result is exactly
+`completionStatus: "complete"`, `completionCode: "NO_CHANGES"`, empty
+`changedTargets`, exactly matching `{ path, outcome: "unchanged" }` entries in
+`unchangedTargets` for all requested targets, and empty `remainingWork`. The
+corresponding `targetStates` entries are all `unchanged`. A no-op is never reported as
+`available`, `applied`, or as a special success result.
+
 ## Approval, blocking, and conflicts
 
 Approval is required for actual play, established lore, knowledge, continuity,
@@ -378,6 +428,13 @@ Approval binds to operation, canonical vault, campaign/group, targets,
 proposed content, source/reason, inputs, dependency/runtime versions, and
 safety result. Any change invalidates it with `TARGET_CONFLICT` for changed
 state or `CONFIRMATION_REQUIRED` for changed proposal/identity.
+
+Required approval evidence is the exact `approvalEvidence` object described
+for apply. The authenticated actor must be a DM or authorized approval
+authority, `approvedAt` must be later than preview creation, and the evidence
+does not authorize another preview, operation, aggregate, or deliverable.
+Missing, earlier, invalid, or mismatched evidence is `CONFIRMATION_REQUIRED`;
+tool permission and a preview display are not evidence.
 
 Contradictions and relevant ambiguity are never auto-resolved. Keep the source
 accounts unchanged, identify them in `conflicts`, and leave the dependent
@@ -395,6 +452,36 @@ For a request containing several deliverables:
 4. return all safe unblocked deliverables and mark the aggregate with the
    exact predicate above; and
 5. leave each blocked campaign change unapplied.
+
+Dependency blocking is diagnosed without changing the Feature 003 result. An
+affected `workflowResult.blockedItems` record is closed:
+
+```json
+{
+  "kind": "dependency",
+  "deliverableId": "blocked dependent deliverable",
+  "dependencyId": "specific declared dependency",
+  "dependencyStatus": "blocked | failed | not-attempted",
+  "message": "non-secret diagnostic"
+}
+```
+
+One record is emitted for each unsatisfied direct dependency. No status is
+borrowed from an undeclared or transitive deliverable; the direct dependency's
+terminal status is reported exactly, and its own diagnostics remain separate.
+The other closed `blockedItems` variant is:
+
+```json
+{
+  "kind": "deliverable",
+  "deliverableId": "blocked deliverable",
+  "completionCode": "Feature 003 or workflow blocking code",
+  "message": "non-secret diagnostic"
+}
+```
+
+Dependency and non-dependency diagnostics use one of those exact variants;
+unknown or merged diagnostic fields are rejected.
 
 ## Multi-target apply behavior
 
@@ -427,8 +514,27 @@ safety evaluation at the aggregate's requested action; it never creates a
 campaign preview, target, or approval record and is terminally `available`,
 `blocked`, or `failed`.
 
+The exact closed player-delivery request is:
+
+```json
+{
+  "audience": "explicit player, character-set, group, or public boundary",
+  "intendedBoundary": "explicit boundary identity",
+  "sourceRefs": []
+}
+```
+
+`knowledgeBasis` is omitted when the content has no knowledge dependency.
+Otherwise it is an ordered non-empty array of exact
+`{ subjectId, contentIdentity, status }` records whose status is `known`,
+`rumor`, or `mistaken-belief`. `sourceRefs` is always an ordered non-empty
+array of exact `{ identity, path }` records. Unknown request members, targets,
+and campaign-write lifecycle fields are rejected. The player operation has no
+preparation stage or inherited preparation result.
+
 Immediately before returning a player-delivery result, inspect the complete
-final bytes and produce exactly this `playerSafety` record:
+final bytes. A successful result has `safeContent` as a complete non-empty
+string and produces exactly this closed `playerSafety` record:
 
 ```json
 {
@@ -439,16 +545,32 @@ final bytes and produce exactly this `playerSafety` record:
 }
 ```
 
-The record is closed and is embedded in the successful or blocked player
-deliverable as documented by that workflow. For a failed safety check, `passed`
-is `false`, `safeContent` is `null`, and no bytes are delivered.
-`checkedVersion` equals the deliverable's `safetyVersion` and binds the result
-to its complete `safeContent`, selected sources, intended boundary, and
-knowledge basis. Exclude DM-only facts, revealing links, secret embeds,
-surrounding DM commentary, and DM-only metadata. A hiding mechanism, callout
-style, HTML comment, or location is not an access control. A rumor may be
-delivered without its DM-only truth. If safety cannot be proven, do not deliver
-and block with `AMBIGUOUS_CONTEXT`. Any later content change invalidates the
+The failed result has `safeContent: null` and produces exactly this closed
+failure record:
+
+```json
+{
+  "kind": "handout | read-aloud",
+  "sourceBoundary": "intendedBoundary identity",
+  "checkedVersion": "sha256:<hex>",
+  "passed": false
+}
+```
+
+For both variants, `checkedVersion` equals the deliverable's `safetyVersion`.
+It binds the evaluation to the complete candidate `safeContent`, selected
+sources, intended boundary, and knowledge basis; for a failed result the
+candidate remains internal and no bytes are returned. No nullable or partial
+safety record is accepted. If no complete candidate can be constructed for a
+safety evaluation, the deliverable is `blocked`, `safeContent` is `null`, and
+the `playerSafety` member is omitted rather than claiming a failed check that
+did not run.
+
+Exclude DM-only facts, revealing links, secret embeds, surrounding DM
+commentary, and DM-only metadata. A hiding mechanism, callout style, HTML
+comment, or location is not an access control. A rumor may be delivered
+without its DM-only truth. If safety cannot be proven, do not deliver and
+block with `AMBIGUOUS_CONTEXT`. Any later content change invalidates the
 result and requires another check.
 
 Player safety depends on established character or group knowledge, not on
@@ -459,4 +581,3 @@ for `knowledge.judgment`.
 Player safety never expands filesystem access. Every source and target remains
 inside the canonical authorized vault. PowerShell rejects link and symlink
 escapes; Resolver's separate target-containment qualification is not relaxed.
-

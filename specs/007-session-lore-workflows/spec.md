@@ -415,4 +415,3 @@ preparation-note create or edit may omit a separate approval at apply.
 - Installed-client and platform qualification may use the specification as
   acceptance coverage, but this feature does not expand the supported clients
   or platforms.
-

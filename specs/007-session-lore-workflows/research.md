@@ -51,6 +51,48 @@
     preflight to continue with read-only access contradicts the established
     caller/runtime boundary and fail-closed requirement.
 
+### One Foundation aggregate owner and exact operation combinations
+
+- **Decision**: `SessionWorkflow` in the Foundation is the single owner of
+  aggregate validation, dependency scheduling, lifecycle transitions, approval
+  policy, result mapping, and partial/terminal aggregation. Skill entry points
+  may refine operation-specific payloads but may not maintain independent
+  aggregate engines. The only admitted aggregate combinations are:
+  - `session-preparation`: exactly one `session.prepare` deliverable and zero
+    or more independent `player.delivery` deliverables;
+  - `session-recap`: exactly one `session.recap` deliverable, zero or more
+    independent `knowledge.judgment` deliverables, zero or more independent
+    `lore.evolution` deliverables, and zero or more `player.delivery`
+    deliverables;
+  - `knowledge-lore-evolution`: one or more total `knowledge.judgment` and/or
+    `lore.evolution` deliverables plus zero or more `player.delivery`
+    deliverables; and
+  - no cross-entry-point operation substitution or implicit operation
+    insertion is allowed: preparation does not acquire fact-changing
+    operations, and recap's independently requested consequences do not become
+    part of the recap operation.
+
+  The Foundation lifecycle matrix is also closed: `prepare` and `preview`
+  never write; `apply` accepts only a fresh exact preview; `session.recap`,
+  `knowledge.judgment`, and `lore.evolution` always require later explicit DM
+  approval; `session.prepare` may omit approval only for the exact one-target
+  preparation-note create/edit exception; and `player.delivery` has no target,
+  write preview, approval, or apply transition. Dependency failure blocks only
+  declared dependents. Aggregate terminal status follows only the
+  deliverable-success matrix, and operation `partially completed` is not reused
+  as aggregate status.
+- **Rationale**: One owner makes the same request, lifecycle, approval, stop,
+  and partial-completion rules apply to every entry point. Exact operation
+  combinations prevent a workflow from acquiring another workflow's authority
+  through a superficially valid aggregate.
+- **Alternatives considered**:
+  - Skill-owned aggregate implementations were rejected because they would
+    drift in dependency, approval, and result semantics.
+  - Allowing arbitrary combinations of the five registered operations was
+    rejected because each shipped entry point must retain its domain boundary.
+  - Sharing one preparation, preview, or approval across deliverables was
+    rejected because each operation has an independent state and binding.
+
 ### Aggregate multi-deliverable operations and exact statuses
 
 - **Decision**: Each command accepts one closed `WorkflowRequest` envelope whose
@@ -89,17 +131,70 @@
   - Collapsing target, operation, deliverable, and aggregate status was
     rejected because each level has a different terminal meaning.
 
+### Closed outcome, lore, safety, confirmation, exception, and approval shapes
+
+- **Decision**: All schema-bearing workflow records are exact closed objects;
+  optional means omitted, not present with an inferred value. There is no
+  separate `no-op` payload. An exact no-op uses the unchanged Feature 003
+  result: `completionStatus: "complete"`, `completionCode: "NO_CHANGES"`, empty
+  `changedTargets`, the matching `{ path, outcome: "unchanged" }` wire target in
+  `unchangedTargets`, empty `remainingWork`, and normalized `targetStates[].state:
+  "unchanged"`; its deliverable is `unchanged`, never `available`.
+
+  The lore request is exactly `{ factId, priorState, newState, provenance,
+  basis }`; provenance is exactly either `{ kind: "session", sessionIdentity,
+  sessionPath, sourceScope, selectionBasis }` or `{ kind: "none", reason }`.
+  `playerSafety` is exactly `{ kind, sourceBoundary, checkedVersion, passed }`
+  and `checkedVersion` must equal `safetyVersion`.
+
+  Recap confirmations are exact objects with
+  `{ kind: "dm-confirmed", sourceIdentity, recordedBasis }`; a default
+  confirmation, absence, or inference is invalid. `sourceIdentity` is either a
+  selected source or an explicit direct-DM authority identity. A knowledge
+  exception is an exact object with `scope`, `kind`, and
+  `replacementStatus`; every scope must identify an established member or
+  group, the exception array is ordered and unique by scope, and no exception
+  may be synthesized.
+
+  Apply accepts the mutually exclusive exact review fields
+  `previewId + approvedPreviewId` for approval-required operations,
+  `previewId` alone only for the provably qualifying preparation exception,
+  or `previewId + declinedReviewId` for withdrawal. Approval never appears in a
+  `prepare`/`preview` request and binds exact preview identity, digest,
+  operation, context, targets, content, reason/outcome, inputs, runtime, and
+  applicable provenance/boundary. Unknown or co-present review fields are
+  invalid. The apply object carries `approvedPreviewId` plus the exact evidence
+  `{ actor, approvedAt }`; the actor is the authenticated DM/approval authority.
+  The later-DM decision boundary is established by the approval flow.
+- **Rationale**: Closed schemas make no-op, uncertainty, safety, withdrawal,
+  exceptions, and approval observable without inventing aliases or fallback
+  fields. They preserve the exact existing Feature 003 wire result while
+  keeping workflow normalization distinct.
+- **Alternatives considered**:
+  - A `success`-shaped no-op field was rejected because `NO_CHANGES` and an
+    unchanged target already encode the state exactly.
+  - Nullable or candidate lore provenance was rejected because it can
+    fabricate a session or turn ambiguity into data.
+  - Passing or inferring a safety decision from source formatting was
+    rejected because only complete final bytes qualify.
+  - Treating silence, tool permission, defaults, or a prior preview as
+    approval was rejected as authority substitution.
+
 ### Source relevance and uncertainty
 
-- **Decision**: Select sources only through explicit DM-provided links/paths,
-  confirmed profile mappings or guidance, exact names/terms from the request,
-  or unambiguous direct relationships. Record which notes were consulted and
-  their versions. When role or relevance depends on a folder convention or
-  broad thematic inference, pause for DM selection rather than enumerate or
-  guess.
+- **Decision**: Classify source relevance deterministically in request order:
+  accept an explicit DM-provided link/path, a confirmed profile or guidance
+  mapping, an exact requested identity/name/term, or an unambiguous direct
+  relationship. Preserve that explicit selection basis and the observed
+  version for every consulted source. Canonicalize and deduplicate identity/path
+  pairs without changing request order. A candidate without one of those four
+  bases is `unestablished`; folder convention, proximity, name similarity, or
+  broad thematic inference is never a tie-breaker. If the missing role can
+  affect the result, block that deliverable with `AMBIGUOUS_CONTEXT` for DM
+  selection rather than enumerate, rank, or scan by theme.
 - **Rationale**: The feature is safe only if relevant material is used without
-  inferring note roles from layout. Versioned selected inputs also make later
-  freshness checks possible.
+  inferring note roles from layout. Ordered explicit selection is reproducible,
+  and versioned selected inputs make later freshness checks possible.
 - **Alternatives considered**:
   - Broad folder scans are faster but violate the no-guidance uncertainty
     boundary and can mix campaigns.
@@ -168,6 +263,37 @@
   - Automatically delivering truth after a knowledge judgment was rejected
     because knowledge state and delivery intent remain separate decisions.
 
+### Deterministic final-byte player-safety classification
+
+- **Decision**: PlayerSafety classifies every candidate final segment once,
+  after construction, using the closed decisions `retain`, `exclude`, or
+  `block`. `retain` requires membership in the explicit intended boundary and
+  authorization by the applicable audience/knowledge basis; `exclude` applies
+  to definitely identified surrounding, hidden, formatting-only, metadata, or
+  DM commentary that is outside the boundary and can be removed without
+  changing the authorized meaning; `block` applies when complete omission
+  cannot be proven safe, the source or boundary is uncertain, a DM-only truth
+  or revealing link would remain, the applicable knowledge status is
+  unavailable/conflicting, or an unsafe fragment cannot be isolated. Decision
+  precedence is `block` over `exclude` over `retain`. A pass exists only when
+  no finding is `block`, the post-filter final bytes contain no DM-only fact,
+  revealing link/embed, hidden content, or metadata, the resulting bytes are
+  complete for the intended boundary, and the closed `playerSafety` record
+  binds `checkedVersion` to those exact bytes. Any source, boundary, knowledge
+  basis, classification, or final-byte change invalidates the result.
+- **Rationale**: A deterministic precedence and final-byte classification
+  distinguish safe omission from an unprovable or meaning-changing filter.
+  It also prevents source-note visibility mechanisms or an earlier source
+  scan from standing in for the delivery-time check.
+- **Alternatives considered**:
+  - Relying only on Markdown callout/HTML treatment was rejected because hidden
+    text is not an authorization boundary.
+  - Automatically redacting every uncertain segment was rejected because it
+    can leave misleading or incomplete output rather than a safe bounded
+    passage.
+  - A successful source-level scan with no final-content binding was rejected
+    because edits can introduce or expose unsafe bytes afterward.
+
 ### Mandatory preview and narrow apply-only approval exemption
 
 - **Decision**: Every campaign-content write requires an immutable `preview`
@@ -227,6 +353,77 @@
     was rejected by the plugin architecture and provides no demonstrated
     capability.
 
+### Blocking issue/dependency and final evidence gates
+
+- **Decision**: Polish is a blocked phase, not an ordinary parallel phase.
+  Before any   T111-T143 Polish work begins, the implementation must have no
+  unresolved issue or declared dependency that blocks the implemented story
+  scope, and Foundation plus all story checkpoints required by that Polish
+  change must pass. "Depends on the desired story increments" therefore means
+  the concrete prerequisite is satisfied and recorded, not merely listed.
+  Final completion additionally requires, in order: a fresh constitution review
+  with no violation or an explicitly approved complexity exception; a secret
+  scan with no credential, token, real vault path, or non-redacted sensitive
+  campaign material; and confirmation that every acceptance fixture, reviewed
+  fragment, and generated output is synthetic and outside every real campaign
+  vault. Local Pester, installed-client discovery, and production authorization
+  remain separate evidence labels; no later label satisfies an earlier gate.
+- **Rationale**: These gates prevent documentation or discovery validation from
+  presenting a partially implemented story as complete, and they enforce the
+  repository's distinction between proposals, synthetic local evidence, and
+  unverified production behavior.
+- **Alternatives considered**:
+  - Allowing Polish to proceed with a blocking issue marked follow-up was
+    rejected because the final inventory and evidence would describe
+    unfinished behavior.
+  - Treating a passing local suite as production or installed-client evidence
+    was rejected by the repository support boundary.
+  - Manual inspection without a secret/synthetic-content gate was rejected
+    because campaign confidentiality and fixture provenance would remain
+    implicit.
+
+### Corrected expected-diff audit
+
+- **Decision**: T137 must audit status against the expected complete feature
+  diff, not assert that only `tasks.md` changed. That expected set includes the
+  Feature 007 artifacts and every source, test, skill, inventory, architecture,
+  README, and quickstart path authorized by completed tasks, with this
+  research revision included. The audit must fail on an unexpected path or an
+  omitted required path, distinguish expected pre-existing work from this
+  feature, and report the matched and unmatched sets. It must not use a
+  successful audit to bless unrelated changes.
+- **Rationale**: Final implementation necessarily changes more than the task
+  list. The "only tasks.md" assertion contradicts T111-T133 and cannot detect
+  either missing implementation or unrelated edits.
+- **Alternatives considered**:
+  - Keeping the one-file assertion was rejected because it is false by design
+    after implementation.
+  - Accepting any non-clean status was rejected because that loses scope
+    control.
+  - Requiring a globally clean worktree was rejected because it could
+    incorrectly reject documented pre-existing user work.
+
+### Deterministic reviewer thresholds for SC-008 and SC-009
+
+- **Decision**: SC-008 uses five reviewers and five fixed preview-usability
+  tasks. Each reviewer must independently identify every required scope and
+  reason without opening another source note; at least 23/25 aggregate
+  attempts must pass. SC-009 uses five reviewers and five
+  fixed end-to-end fixtures, producing 25 independent reviewer-fixture
+  outcomes; at least 23/25 must complete the full fixture without a required
+  step contradicting a campaign safeguard. Report failures and denominator
+  explicitly; do not replace misses with a rounded percentage.
+- **Rationale**: Fixed reviewers, tasks, fixtures, and exact counts turn the
+  percentage-based criteria into reproducible acceptance decisions while
+  preserving SC-009's intended 90%-class threshold as 23 of 25.
+- **Alternatives considered**:
+  - Ad hoc reviewer participation was rejected because sample size would
+    change the standard.
+  - Treating SC-009's percentage as 22/25 was rejected because 22/25 is 88%,
+    below the stated at-least-90% requirement.
+  - Letting a reviewer open sources for SC-008 was rejected because the
+    criterion measures preview self-sufficiency.
+
 ## Validation approach
 
 - Run `pwsh -NoProfile -File tests\powershell\Invoke-Tests.ps1`.
@@ -244,6 +441,18 @@
   - outside-vault and symlink escape rejection;
   - multi-target stop-on-first-failure and explicit partial results;
   - partial completion for blocked multi-deliverable requests.
+- Treat Foundation's operation, approval, target, and partial/aggregate tables
+  as one authoritative matrix and reject skill-level variants.
+- Validate the six closed schema categories above through unknown, omitted,
+  mismatched, and co-present field cases, including the exact no-op
+  `unchanged` deliverable and `NO_CHANGES` wire result.
+- Validate SC-008 with five fixed reviewers and five tasks at 23/25 or better,
+  and SC-009 with five fixed reviewers across five fixtures at 23/25 or better.
+- Before Polish, verify there are no unresolved blockers in declared issues or
+  dependencies. At final completion, run constitution, secret, and synthetic
+  fixture gates and compare status with the expected Feature 007 path set,
+  using the corrected intended-diff audit rather than an obsolete one-file
+  assertion.
 - Verify every immediate-child `skills/*/SKILL.md` has exactly one inventory
   row and each new vault-facing skill delegates to `vault-orientation`.
 - Use `quickstart.md` for installed-client discovery and representative

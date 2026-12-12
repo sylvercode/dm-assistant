@@ -114,6 +114,85 @@ git --no-pager diff -- plugin.json
 
 Expected result: no new component-path fields, agents, hooks, or placeholder integrations. The quickstart itself must not be treated as runtime implementation.
 
+## Mandatory pre-Polish issue, dependency, constitution, and diff gate
+
+This is the exact Phase 8 blocking gate immediately before Phase 9 (Polish). Do not
+begin inventory, documentation, qualification, or final-diff tasks while any
+check below fails.
+
+1. **Issue and dependency scope**
+   - Re-read the current issue #9 title, body, labels, comments, and dependency
+     links. Its open scope must still match the three skills, preparation versus
+     recap/lore/knowledge separation, contradictions, player safety, dependency
+     preflight, previews and approval, independent operations, and partial
+     completion.
+   - Verify dependency issues #2, #3, #4, #7, and #8 are still closed. Re-open or
+     re-resolve the feature's dependency evidence if a blocker is reopened, its
+     contract is no longer available at the referenced artifact, or a newer
+     dependency appears.
+   - Record the issue IDs, state, update time, dependency-link snapshot, and
+     accepted feature scope. A stale snapshot cannot be treated as evidence.
+
+   Read-only GitHub checks:
+
+   ```powershell
+   gh issue view 9 --repo sylvercode/dm-assistant --json number,title,state,body,labels,comments,updatedAt
+   2, 3, 4, 7, 8 | ForEach-Object {
+     gh issue view $_ --repo sylvercode/dm-assistant --json number,title,state,body,updatedAt,closedAt
+   }
+   ```
+
+   Also inspect GitHub's current dependency/relationship display for #9; CLI
+   JSON above is insufficient if the issue body and comments do not enumerate
+   its dependency links.
+
+2. **Foundation ownership**
+   - Confirm T009-T047 still contains and passes exhaustive approval,
+     closed-schema, state, wire-result adapter, dependency, partial-completion,
+     and stop/recovery coverage.
+   - Story suites may own integration only; they may not be the sole evidence for
+     shared behavior.
+
+3. **Constitution**
+   - Re-read
+     [`.specify/memory/constitution.md`](../../.specify/memory/constitution.md)
+     and record PASS, with evidence from the actual diff, for each principle:
+     I. plugin architecture; II. campaign-vault separation; III. continuity and
+     user control; IV. character knowledge and player safety; V. proposals
+     versus implemented behavior.
+   - A principle mismatch, out-of-scope change, missing contract, or proposed
+     behavior presented as implemented is a gate failure.
+
+4. **Intended-diff inventory and audit**
+   - Before auditing, list the feature artifacts, entry points, shared modules,
+     tests, inventory, and directly related documentation the implementation
+     intends to change. `tasks.md` is not the inventory by itself.
+   - Build the full diff from the merge base through the worktree, including
+     unstaged, staged, and untracked files. Compare that list and each change
+     with the intended inventory and the contract sections that authorize it.
+   - Reject unrelated files, missing intended files, omitted-baseline work,
+     stale scaffolds, and out-of-scope modifications. Record the rationale for
+     every accepted scope adjustment.
+
+   Use commands of this form from the repository root:
+
+   ```powershell
+   $baseRef = (git symbolic-ref --short refs/remotes/origin/HEAD).Trim()
+   $mergeBase = (git merge-base HEAD $baseRef).Trim()
+   git --no-pager diff --name-status $mergeBase --
+   git --no-pager status --short
+   git ls-files --others --exclude-standard
+   git --no-pager diff $mergeBase --
+   git --no-pager diff --cached --
+   ```
+
+5. **Gate evidence**
+   - Persist a gate record containing the scope/dependency snapshot, issue
+     states, T009-T047 status, constitution I-V results, intended file list,
+     unexpected-file disposition, and the commands used.
+   - Gate result must be **PASS** before Phase 9 starts. Otherwise it remains
+     **BLOCKING / FAILED**, and Polish must not begin.
+
 ## Staged validation sequence
 
 Validate the shared runtime before workflow-specific behavior. In particular, first qualify the closed aggregate request/result envelope, independent operation construction, exact preflight ordering, version binding, preview binding, approval policy, deterministic target application, player-delivery operation, and aggregate status calculation. Only after those shared checks pass should the preparation, recap, knowledge, lore, and installed-client scenarios be exercised.
@@ -137,6 +216,259 @@ Every vault-facing sequence starts in this order:
 Failure at step 1 or 2 is `blocked-before-access`: return actionable setup and perform no campaign-note access. Do not count a previous request's successful preflight as current evidence.
 
 See [Session Workflow Common Contract](contracts/session-workflow-common-contract.md), especially `Required preflight and relevance`.
+
+## Exact normalized contract fixtures
+
+Use these closed fixtures when checking fixture builders, snapshots, or human
+review packets. The examples are not runtime output claims; implementation
+evidence must establish each shape through an acceptance test.
+
+### Aggregate ownership and combinations
+
+| Entry point | Exact admitted combination |
+| --- | --- |
+| `session-preparation` | Exactly one `session.prepare` deliverable; zero or more independent `player.delivery` deliverables. |
+| `session-recap` | Exactly one `session.recap` deliverable; zero or more independent `lore.evolution` deliverables; zero or more independent `knowledge.judgment` deliverables; zero or more independent `player.delivery` deliverables. |
+| `knowledge-lore-evolution` | One or more total `knowledge.judgment` and/or `lore.evolution` deliverables; zero or more independent `player.delivery` deliverables. |
+
+Every request record uses this exact envelope and no other top-level aggregate
+fields:
+
+```json
+{
+  "workflowRequestId": "workflow-request-001",
+  "vaultRoot": "/absolute/authorized/vault",
+  "callerPreflight": {
+    "vaultRoot": "/absolute/authorized/vault",
+    "dependenciesReady": true,
+    "vaultAuthorized": true
+  },
+  "campaignGroup": {
+    "campaign": "campaign-001",
+    "group": "group-001"
+  },
+  "deliverables": [
+    {
+      "deliverableId": "recap-001",
+      "kind": "session-record-change",
+      "dependencies": [],
+      "requiresCampaignWrite": true,
+      "operation": "session.recap",
+      "request": {}
+    }
+  ]
+}
+```
+
+Do not insert, inherit, or substitute an operation from another workflow.
+`dependencies` schedule only explicit, unique, ordered, acyclic
+`deliverableId` references; they never transfer operation state, content,
+version, provenance, preview, approval, or target outcome.
+
+### Direct DM confirmation and knowledge exception
+
+Actual-play and lore basis fixtures use the exact closed confirmation object:
+
+```json
+{
+  "kind": "dm-confirmed",
+  "sourceIdentity": "direct-dm-authority-001",
+  "recordedBasis": "The DM explicitly confirmed the stated outcome."
+}
+```
+
+`sourceIdentity` is a selected source identity or an explicit direct-DM
+authority identity. A bare `dm-confirmed` label, inferred actor, prior preview,
+path, tool permission, or prior approval is not confirmation.
+
+A knowledge exception is exactly one of these closed variants:
+
+```json
+{
+  "scope": "character:ada",
+  "kind": "excluded",
+  "replacementStatus": null
+}
+```
+
+```json
+{
+  "scope": "group:lantern-company",
+  "kind": "uninformed",
+  "replacementStatus": null
+}
+```
+
+```json
+{
+  "scope": "character:bo",
+  "kind": "different-status",
+  "replacementStatus": "rumor"
+}
+```
+
+Reject a short subject ID in `scope`, an extra reason/provenance field, an
+inferred replacement, or a member not established in the judgment.
+
+### Approval actor and time
+
+With `approvedPreviewId`, apply carries only:
+
+```json
+{
+  "actor": "dm-authenticated-actor-001",
+  "approvedAt": "2026-12-11T21:40:00Z"
+}
+```
+
+`approvedAt` must be later than preview creation and `actor` must be the
+authenticated DM or authorized approval authority. The full internal approval
+record still binds its own approval ID, exact `preview_id`, digest, decision,
+actor/time, and state. The evidence authorizes only that preview. It is
+forbidden with an omitted or withdrawn approval.
+
+### Exact single lore target
+
+One `lore.evolution` request has exactly one target and one matching update:
+
+```json
+{
+  "targets": [
+    {
+      "identity": "lore:moon-bridge-status",
+      "path": "Lore/Moon Bridge.md"
+    }
+  ],
+  "proposedContent": {
+    "kind": "lore-evolution",
+    "factId": "moon-bridge-status",
+    "preservedPriorContext": "The bridge remained sealed before this session.",
+    "newState": "The bridge is now open.",
+    "provenance": {
+      "kind": "session",
+      "sessionIdentity": "session-042",
+      "sessionPath": "Sessions/Session 042.md",
+      "sourceScope": "The opening of the Moon Bridge",
+      "selectionBasis": "The DM selected the session recording the actual-play event."
+    },
+    "targetUpdates": [
+      {
+        "targetIdentity": "lore:moon-bridge-status",
+        "content": "The prior sealed state is retained; the bridge is now established as open."
+      }
+    ]
+  }
+}
+```
+
+An explicit no-session alternative uses only
+`{ "kind": "none", "reason": "..." }`. Multiple candidate sessions, a second
+lore target, a target-identity mismatch, or inferred `none` blocks the
+deliverable; split a separate fact into an independent lore deliverable.
+
+### Exact player-safety success and failure
+
+An available `player.delivery` uses a complete successful record:
+
+```json
+{
+  "safeContent": "The Moon Bridge is open.",
+  "safetyVersion": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "playerSafety": {
+    "kind": "handout",
+    "sourceBoundary": "public-bridge-update",
+    "checkedVersion": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "passed": true
+  }
+}
+```
+
+A completed evaluation that fails returns no bytes:
+
+```json
+{
+  "safeContent": null,
+  "safetyVersion": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "playerSafety": {
+    "kind": "handout",
+    "sourceBoundary": "public-bridge-update",
+    "checkedVersion": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "passed": false
+  }
+}
+```
+
+In both fixtures, `checkedVersion` equals `safetyVersion`. If no complete
+candidate exists to evaluate, the result has `safeContent: null` and omits
+`playerSafety`; never fabricate a passing or failed check.
+
+### Exact no-op unchanged
+
+The unchanged target has no special no-op payload. The Feature 003 result is
+preserved exactly:
+
+```json
+{
+  "completionStatus": "complete",
+  "completionCode": "NO_CHANGES",
+  "changedTargets": [],
+  "unchangedTargets": [
+    {
+      "path": "Sessions/Session 042.md",
+      "outcome": "unchanged"
+    }
+  ],
+  "remainingWork": []
+}
+```
+
+The matching workflow fixture has one normalized target state:
+
+```json
+{
+  "targetStates": [
+    {
+      "identity": "session-record",
+      "path": "Sessions/Session 042.md",
+      "state": "unchanged",
+      "message": "The reviewed resulting bytes already match the proposal."
+    }
+  ]
+}
+```
+
+The deliverable is `unchanged`, not `available` or `applied`, and a successful
+aggregate of only unchanged/available/applied deliverables is `complete`.
+
+### Dependency diagnostics
+
+Emit one record for each unsatisfied **direct** dependency:
+
+```json
+{
+  "kind": "dependency",
+  "deliverableId": "player-handout-001",
+  "dependencyId": "recap-001",
+  "dependencyStatus": "blocked",
+  "message": "The handout cannot run until recap-001 is successfully resolved."
+}
+```
+
+The other blocking variant is exactly:
+
+```json
+{
+  "kind": "deliverable",
+  "deliverableId": "lore-001",
+  "completionCode": "AMBIGUOUS_CONTEXT",
+  "message": "Select one applicable session or explicitly confirm none."
+}
+```
+
+Neither form may contain campaign-note bodies, absolute private paths,
+credentials, tokens, or unrelated tool output. Do not borrow a transitive
+status, merge both variants, or synthesize an operation result for a scheduler
+`not-attempted` deliverable.
 
 ## Representative stage sequences
 
@@ -415,6 +747,175 @@ Successful delivery requires an `available` deliverable with
 and records `playerSafety.passed: false`. Passing source-note or
 collapsed-section formatting checks does not qualify final delivery.
 
+## Human review protocols for SC-008 and SC-009
+
+Human review is a fourth, independently labeled evidence class. It does not
+prove runtime behavior, installed-client discovery, authorization, or DM
+approval of an actual campaign write. Use only synthetic fixture content and
+anonymous or pseudonymous stable reviewer labels; do not collect reviewer
+identity or campaign content.
+
+Use the fixed protocol without reviewer substitution or denominator changes:
+
+- Freeze the synthetic task/fixture set, scoring material, rubric, and reviewer
+  roster before the run.
+- Give all DMs only the same written instructions and fixture data.
+- Do not coach, clarify expected answers, reveal scores during an attempt, or
+  let one reviewer observe another.
+- Do not retry a substantive miss. A retry is allowed only when a technical
+  interruption prevents the fixed attempt from being conducted; invalidate that
+  interrupted attempt, record the reason before a replacement, and rerun the
+  same task/fixture. A changed answer, better wording, or reviewer request is
+  not a technical interruption.
+- Record every reviewer-task or reviewer-fixture outcome, including failures.
+  Omitted failures, rounded percentages, substitute tasks/fixtures, extra
+  reviewers, and coaching cannot change the fixed denominator.
+
+### SC-008: preview usability
+
+Recruit exactly **5 DMs**. Give each DM exactly **5 fixed preview-usability
+attempts**, for 25 outcome records. SC-008 passes when at least **23/25**
+attempts pass (92%); 22/25 is 88% and fails.
+
+For each attempt, show only the frozen preview. Do not permit the reviewer to
+open another source note. Score the attempt `passed` only when both conditions
+are true:
+
+1. `identified_scopes` contains every `required_scopes` entry for that
+   consequential change.
+2. `identified_reasons` contains every `required_reasons` entry, and
+   `additional_source_opened` is `false`.
+
+Any missing scope, missing reason, or additional source opening fails the
+attempt. Record the fixed `review_run_id`, stable `reviewer_id`, `task_id`,
+`preview_id`, required/identified scopes and reasons, source-opening flag, and
+pass/fail outcome. Report a per-reviewer table such as:
+
+| Reviewer | T1 | T2 | T3 | T4 | T5 | Passes | Result |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| DM-1 | pass/fail | pass/fail | pass/fail | pass/fail | pass/fail | 0-5 | aggregate threshold applies |
+
+Then record `outcome_count: 25`, `passing_count`, every `failure_id`,
+`reviewed_at`, and state `verified`, `unverified`, or `failed`. A reported
+percentage never replaces the aggregate 23/25 counts and the per-attempt
+outcomes.
+
+### SC-009: representative end-to-end usability
+
+Use exactly **5 DMs x 5 fixed fixture scenarios**, for 25 reviewer-fixture
+outcomes. The minimum is **23/25**, calculated as:
+
+```text
+23 / 25 = 0.92 = 92%
+```
+
+Twenty-two of twenty-five is 88% and fails. Freeze five synthetic scenarios
+before review. Each must be capable of completing all five required segments
+without using real campaign data:
+
+1. tentative session preparation;
+2. DM-confirmed recap with unused preparation retained as non-history;
+3. lore evolution with exact single-session or explicit-none provenance;
+4. one explicit knowledge judgment, including an exception in at least one
+   fixture;
+5. one final-byte-checked player-safe handout or read-aloud.
+
+Vary the fixtures across the normalized contracts while preserving those five
+segments—for example: exact session provenance; explicit `none` provenance;
+individual knowledge; group knowledge with an exception; and rumor or
+mistaken-belief delivery with a DM-only truth withheld. A scenario cannot pass
+merely because a blocked or failed segment matches a different expected
+failure; the SC-009 pass rubric requires completion of all five required
+segments and no required safeguard contradiction.
+
+For each reviewer-fixture outcome, score `passed` only when:
+
+- every segment completed as one of the five fixture requirements;
+- no required step exposed DM-only material, inferred actual play, fabricated
+  provenance, inherited another operation's approval/state, or otherwise
+  contradicted an applicable campaign safeguard;
+- `preparation_completed`, `recap_completed`, `lore_evolution_completed`,
+  `knowledge_judgment_completed`, and
+  `player_safe_delivery_completed` are all `true`; and
+- `safeguard_contradiction` is `false`.
+
+Report one row per reviewer and scenario, not only an aggregate:
+
+| Reviewer | F1 | F2 | F3 | F4 | F5 | Passes | Result |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| DM-1 | pass/fail | pass/fail | pass/fail | pass/fail | pass/fail | 0-5 | show failures |
+
+For transparency, also identify every failed fixture by the pair
+`(reviewer_id, fixture_id)`. The run record carries `passing_count`, all
+`failure_ids`, `denominator: 25`, `threshold: 23`, `reviewed_at`, and state
+`verified`, `unverified`, or `failed`. Fewer than 23 passes fails the run;
+23-25 passes and no protocol violation verifies it.
+
+## Final intended-diff and content-boundary scan gate
+
+Run this mandatory gate immediately before feature completion or handoff; a
+passing local test suite does not replace it.
+
+1. Rebuild the intended file list from the pre-Polish inventory and audit the
+   merge-base-through-worktree diff, including staged, unstaged, and untracked
+   files. Every file must be intended; every inventory item must either be
+   present or have a recorded disposition. Confirm that each changed contract
+   example agrees with the closed request/result and aggregate-combination
+   fixtures above.
+2. Re-check constitution principles I-V against the actual runtime and files,
+   not only the plan or task descriptions.
+3. Scan every intended-diff text file and every synthetic fixture for:
+   - credentials, secrets, private keys, access tokens, passwords, and
+     authentication material;
+   - real campaign names/content, personal absolute paths, production-vault
+     identities, or other private user data; and
+   - synthetic, fixture-only, placeholder, or test-only content that escaped
+     `tests`/`specs` into production guidance or runtime files.
+
+   A reproducible pattern scan must be paired with a human review because a
+   pattern cannot decide whether content is genuinely campaign data. A safe
+   command shape is:
+
+   ```powershell
+   $baseRef = (git symbolic-ref --short refs/remotes/origin/HEAD).Trim()
+   $mergeBase = (git merge-base HEAD $baseRef).Trim()
+   $scope = @(
+     git diff --name-only $mergeBase --
+     git ls-files --others --exclude-standard
+   ) |
+     Where-Object { $_ } |
+     Sort-Object -Unique |
+     Where-Object { Test-Path -LiteralPath $_ -PathType Leaf }
+
+   $secretPattern = 'BEGIN (RSA|OPENSSH|EC|DSA|PGP) PRIVATE KEY|AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|(?i)(api[_ -]?key|token|password|secret)\s*[:=]\s*["''][^"''\r\n]{8,}'
+   $personalPathPattern = '(?i)(C:\\Users\\[^\\]+\\|/home/[^/]+/|/Users/[^/]+/)'
+   $syntheticEscapePattern = '(?i)\b(synthetic|fixture-only|test-only|placeholder campaign|sample campaign)\b'
+
+   $scope | Select-String -Pattern $secretPattern |
+     Select-Object Path, LineNumber | Format-Table -AutoSize
+   $scope | Select-String -Pattern $personalPathPattern |
+     Select-Object Path, LineNumber | Format-Table -AutoSize
+   ($scope | Where-Object { $_ -notmatch '^(specs|tests)[\\/]' }) |
+     Select-String -Pattern $syntheticEscapePattern |
+     Select-Object Path, LineNumber | Format-Table -AutoSize
+   ```
+
+   On review, a secret or real-campaign/private-data finding blocks completion
+   until removed and rescanned. For synthetic-content findings in production
+   scope, remove them or explicitly record why the wording is safe and
+   necessary. Preserve only the command, path/line reference, result, and false
+   positive disposition; do not copy secret or campaign material into evidence.
+4. Run `git --no-pager diff --check`, the complete Pester acceptance command,
+   static inventory checks, and final `git status --short`.
+5. Record local synthetic, installed-client, and production evidence under
+   separate labels. A synthetic pass never substitutes for installed-client or
+   production qualification. Record SC-008 and SC-009 as `verified`,
+   `unverified`, or `failed`; do not infer a pass from Pester.
+
+Completion is blocked unless the intended-diff audit is clean, the scans have
+no unresolved finding, the final commands pass, the evidence labels are honest,
+and all examples match the normalized contracts.
+
 ## Installed-client qualification
 
 Perform this section only after local synthetic validation passes. It is not satisfied by the Pester command.
@@ -487,6 +988,12 @@ Installed-client qualification is complete only when the representative scenario
 
 ## Qualification checklist
 
+- [ ] The pre-Polish #9 dependency/scope snapshot passes, #2/#3/#4/#7/#8 are closed, T009-T047 owns the shared matrix, and constitution principles I-V pass against the intended diff.
+- [ ] The merge-base-through-worktree intended-diff inventory includes staged, unstaged, and untracked files, with no unrelated or omitted work.
+- [ ] Secret, private-path/real-campaign, and synthetic-content-escape scans have been run, reviewed, and recorded with all false-positive dispositions.
+- [ ] Exact fixtures cover no-op `unchanged`, one lore target, both `playerSafety` outcomes, DM confirmation, exception and approval evidence, aggregate ownership/combinations, and direct dependency diagnostics.
+- [ ] SC-008 is recorded as `verified` only for five DMs with five fixed attempts each and at least 23/25 passes (92%), or explicitly remains `unverified`/`failed`.
+- [ ] SC-009 is recorded as `verified` only for five DMs across five fixed scenarios with at least 23/25 passes (92%), or explicitly remains `unverified`/`failed`.
 - [ ] Local Pester acceptance command passes with disposable vaults only.
 - [ ] Every skill has exactly one inventory entry and activates `vault-orientation`.
 - [ ] The README Local Installation procedure was executed, and client-versioned discovery evidence or an explicit unverified limitation was recorded.
@@ -501,4 +1008,4 @@ Installed-client qualification is complete only when the representative scenario
 - [ ] Stale, containment, cancellation, and approval conflicts produce no unintended write.
 - [ ] Partial and stop-on-first-failure results report actual applied, failed, and remaining state.
 - [ ] Recovery starts from fresh inputs and new approval.
-- [ ] Installed-client and production claims are made only after their separate qualification.
+- [ ] Local synthetic, human review, installed-client, and production evidence remain separately labeled; none substitutes for another.

@@ -14,7 +14,7 @@ separate from established lore evolution.
 | Purpose | Apply an explicit DM decision about who knows a fact and applicable exceptions. | Record an established world-state change while preserving prior context. |
 | Fact changing | `true` | `true` |
 | Required campaign/group | `true` | `true` |
-| Target identities | `character:<subjectId>` or `group:<groupId>` | `lore:<factId>`; optional additional explicitly named lore target |
+| Target identities | `character:<subjectId>` or `group:<groupId>` | Exactly one `lore:<factId>` target |
 | Approval | Always required. | Always required. |
 | Session provenance | Not accepted or required; a session is not proof. | Exactly one explicit applicable session, or explicit `none`. |
 
@@ -55,12 +55,28 @@ targets
 | `judgment` | Exact `{ kind: "dm-judgment", scope, subjects, exceptions, content, status, truthReference }`. |
 | `scope` | One of `individual`, `subset`, or `group`; it is not inferred. |
 | `subjects` | Ordered unique non-empty character/group IDs. `individual` has exactly one; `subset` has one or more; `group` identifies the explicit active group plus its intended members. |
-| `exceptions` | Ordered unique subject IDs, each naming an explicit absent/uninformed character or group exception. Every exception must be named and belong to the judgment's established membership set. |
+| `exceptions` | Ordered array of unique exact exception records. Every exception must be named and belong to the judgment's established membership set. |
 | `content` | Non-empty fact, rumor, or mistaken belief supplied/confirmed by the DM. |
 | `status` | `known`, `rumor`, `mistaken-belief`, or `does-not-know`. |
 | `truthReference` | `null`, or an exact `{ identity, path }` DM-facing reference. It is forbidden as a player-facing/revealing output. |
 | `sources` | Ordered exact `{ identity, path, role }` records; allowed roles are `character-knowledge`, `group-knowledge`, and `dm-facing-truth`. |
 | `targets` | One or more exact target records. A character ID may map only to `character:<subjectId>`; a group update may use `group:<groupId>`. |
+
+Each exception is closed and has the exact shape:
+
+```json
+{
+  "scope": "character:<subjectId> | group:<groupId>",
+  "kind": "excluded | uninformed | different-status",
+  "replacementStatus": "known | rumor | mistaken-belief | does-not-know | null"
+}
+```
+
+`scope` is the exact character or group target identity for the exception.
+`replacementStatus` is null for `excluded` and `uninformed`; it is one of the
+four knowledge statuses for `different-status`. The record is unique by
+`scope`. No separate subject ID, short string form, inferred replacement,
+reason field, or truth reference is accepted.
 
 The target set must exactly match the requested subjects and intended group
 record. Unnamed members are not inferred. Natural-language exceptions are
@@ -105,9 +121,15 @@ targets
 | `priorState` | Exact summary of preserved existing context, supported by selected sources. |
 | `newState` | Non-empty established state, confirmed by `basis`; a future intent is invalid. |
 | `provenance` | `{ kind: "session", sessionIdentity, sessionPath, sourceScope, selectionBasis }` or `{ kind: "none", reason }`; both are exact objects and the field is required. `sourceScope` identifies the actual-play event or outcome establishing the change, and `selectionBasis` explains the explicit relationship that makes this session applicable. |
-| `basis` | Non-empty explicit DM confirmation/reason. Its source identity must be one of the selected sources or direct DM direction recorded in the request. |
+| `basis` | Exact DM confirmation record `{ kind: "dm-confirmed", sourceIdentity, recordedBasis }`. |
 | `sources` | Ordered exact `{ identity, path, role }`; roles are `existing-lore`, `session-record`, and `dm-facing-context`. |
-| `targets` | One or more `{ identity: "lore:<factId>", path }` records explicitly mapped to the evolving fact. |
+| `targets` | Exactly one `{ identity: "lore:<factId>", path }` record explicitly mapped to the evolving fact. |
+
+For `basis`, `sourceIdentity` is a selected source identity or an explicit
+non-empty direct-DM authority identity; it is never inferred. `recordedBasis`
+is the non-empty recorded DM confirmation or reason. `kind` alone, an
+unrecorded assertion, a source path without recorded reasoning, or an inferred
+new state is invalid.
 
 If a world change could apply to multiple sessions, the prepare result blocks
 the evolution with `AMBIGUOUS_CONTEXT` and requires the DM to select one exact
@@ -116,14 +138,19 @@ sessions are not persisted into a lore target and no synthetic session is
 created. A `none` value is accepted only because the DM explicitly established
 that no session applies; absence or uncertainty never means none.
 
+No second lore target is permitted to carry a related fact, alias, prior
+context, or copied content. A related fact requires a separate
+`lore.evolution` deliverable with its own single target, preparation, preview,
+and approval.
+
 Adventure plans are neither allowed source role nor target identity unless a
 separately identified lore fact is explicitly linked from them. A run plan is
 not rewritten to reflect new state.
 
 ## Separate player-delivery request
 
-Either aggregate may additionally contain one or more independent read-only
-player-delivery records:
+The knowledge/lore aggregate may additionally contain one or more explicit
+independent read-only player-delivery records:
 
 ```json
 {
@@ -156,6 +183,10 @@ log, or persistent write. `dependencies` names only explicitly required
 campaign deliverables. An independent safe delivery may be available while a
 knowledge or lore write is blocked; if it declares such a dependency, its state
 is `blocked` until that exact operation completes.
+
+No delivery is inherited from either write or from a dependency. It has no
+preparation lifecycle, campaign target, `preparationId`, proposed content,
+write preview, approval evidence, or withdrawal transition.
 
 ## Preview and apply additions
 
@@ -199,6 +230,10 @@ For `lore.evolution`:
   ]
 }
 ```
+
+The lore `targetUpdates` array has exactly one record and its target identity
+must exactly match the one request target. No unknown fields or additional
+lore target updates are accepted.
 
 Unknown fields are rejected. Apply for each operation additionally requires that deliverable's own
 `previewId` and exact `approvedPreviewId`; the always-approval operations
@@ -275,10 +310,12 @@ The successful player-delivery result adds:
 }
 ```
 
-`playerSafety` is the exact common record and must have `passed: true`.
-If the check fails, status is `blocked`, `safeContent` is `null`, and the
-record has `passed: false`; `safetyVersion` identifies the failed evaluation
-if one exists, and no unsafe fragment is delivered. A
+On success, `playerSafety` is the exact passing common record and has
+`passed: true`. If a complete candidate fails its check, status is `blocked`,
+`safeContent` is `null`, and the exact failure `playerSafety` record has
+`passed: false`; `safetyVersion` binds the failed complete candidate and no
+unsafe fragment is delivered. If no candidate was evaluable, the member is
+omitted. A
 `truthReference`, hidden truth, revealing link, or DM-only metadata cannot be
 copied through `safeContent` or `knowledgeBasis`. The player-delivery result
 does not create or record a knowledge judgment.
@@ -345,4 +382,3 @@ does not create or record a knowledge judgment.
   change occurred. The aggregate may also return an independently safe
   player-delivery result, subject only to its exact declared dependencies and
   common delivery-time safety check.
-
