@@ -12,6 +12,37 @@ Keep these evidence classes separate:
 
 Windows PowerShell is the supported local target for this feature. Other platforms and installed clients remain unqualified unless the qualification steps below are completed.
 
+## Implementation-start scope snapshot (T001)
+
+Checked 2026-12-12 with GitHub CLI and the repository worktree:
+
+- Issue [#9](https://github.com/sylvercode/dm-assistant/issues/9) remains open
+  with the expected preparation, actual-play recap, lore evolution, DM
+  knowledge-judgment, contradiction, player-safety, dependency-preflight, and
+  preview/approval scope. Its issue body names blocked-by issues #2, #3, #4, #7,
+  and #8; the GitHub dependency relationship query returned exactly those five
+  blockers.
+- Dependencies #2, #3, #4, #7, and #8 are all closed. Their tracked contracts
+  and prerequisites are present in the repository.
+- Related open follow-ups remain separate: #5 tracks installed-client
+  qualification and does not establish this feature's installed-client
+  evidence; #13 tracks separate human walkthroughs; #21 tracks safe separation
+  of handout content. #21's final-byte safety boundary is consistent with this
+  feature and does not authorize creating additional vault notes. No inspected
+  follow-up changes issue #9's scope.
+- Current issue comments contain no additional scope decisions. Relevant prior
+  merged repository changes are already in `origin/main`; no other open pull
+  request was listed. The current feature branch is based on `origin/main` at
+  `f2f7bc8` and contains the existing session/lore specification, plan, and task
+  history. The pre-existing worktree edits to `spec.md` and `tasks.md` are
+  retained as part of this feature.
+- `specs/007-session-lore-workflows/checklists/requirements.md` has 16 of 16
+  items checked. No unchecked checklist gate remains.
+
+**T001 result: PASS.** Proceed with the existing three-skill and shared-runtime
+scope. Installed-client and human-review results remain unverified until their
+separate qualification/review work is actually performed.
+
 ## Prerequisites
 
 Run validation from the repository root.

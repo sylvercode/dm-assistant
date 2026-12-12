@@ -12,8 +12,15 @@ $script:DmRequestFields = @('contractVersion', 'requestId', 'operation', 'vaultR
     'approvedPreviewId', 'reviewedVersions', 'reviewedDependencyVersions', 'declinedReviewId')
 $script:DmRequiredRequestFields = @('contractVersion', 'requestId', 'operation', 'vaultRoot', 'campaignGroup', 'mode', 'arguments', 'targets')
 $script:DmModes = @('inspect', 'preview', 'apply')
-$script:DmArgumentTypes = @('string', 'boolean', 'integer', 'stringArray', 'mappingDecisions')
+$script:DmArgumentTypes = @('string', 'boolean', 'integer', 'stringArray', 'stringMap', 'mappingDecisions')
 $script:DmChangeKinds = @('read', 'edit', 'create', 'delete', 'reorganize', 'unclassified')
+$script:DmReservedOperationNames = @(
+    'session.prepare',
+    'session.recap',
+    'knowledge.judgment',
+    'lore.evolution',
+    'player.delivery'
+)
 $script:DmConversionDecisions = @('preserve')
 $script:DmDigestPattern = '^sha256:[0-9a-f]{64}$'
 $script:DmOperationNamePattern = '^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$'
@@ -114,7 +121,15 @@ function Test-DmArgumentValue {
         }
         'boolean' { return $Value -is [bool] }
         'integer' { return $Value -is [int] -or $Value -is [long] }
-        { $_ -in @('stringArray', 'mappingDecisions') } { return Test-DmListValue -Value $Value }
+        'stringArray' { return Test-DmListValue -Value $Value }
+        'stringMap' {
+            if ($Value -isnot [System.Collections.IDictionary]) { return $false }
+            foreach ($key in $Value.Keys) {
+                if ($key -isnot [string] -or $Value[$key] -isnot [string]) { return $false }
+            }
+            return $true
+        }
+        'mappingDecisions' { return Test-DmListValue -Value $Value }
     }
     $false
 }
@@ -236,7 +251,7 @@ function Register-DmOperation {
         requiresMappings      = [bool]$RequiresMappings
         requiresCampaignGroup = [bool]$RequiresCampaignGroup
         pageLocalSafe         = [bool]$PageLocalSafe
-        builtIn               = $false
+        builtIn               = [bool]($script:DmReservedOperationNames -ccontains $Name)
     }
     $script:DmOperations.Add($Name, $registration)
     $registration

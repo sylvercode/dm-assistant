@@ -440,6 +440,7 @@ function Get-DmChangePlan {
     $request = $Preflight.request
     $targets = [string[]]$request.targets
     $operation = [string]$request.operation
+    $workflowUpsert = $operation -cin @('session.prepare', 'session.recap', 'knowledge.judgment', 'lore.evolution')
     $registration = Get-DmOperation -Name $operation
     if ($null -eq $registration -or $null -eq $registration.builder) {
         $result = New-DmChangeEntryResult -Operation $operation -State Blocked -Code 'INVALID_REQUEST' -Targets $targets `
@@ -555,8 +556,12 @@ function Get-DmChangePlan {
 
     for ($i = 0; $i -lt $targets.Count; $i++) {
         $resolution = Resolve-DmVaultTarget -Boundary $Preflight.boundary -Path $targets[$i]
-        if ($null -ne $resolution.code -or -not $resolution.exists -or $resolution.itemType -cne 'file') {
+        $isWorkflowCreate = $workflowUpsert -and $resolution.status -ceq 'missing'
+        if ($null -ne $resolution.code -or
+            (-not $isWorkflowCreate -and (-not $resolution.exists -or $resolution.itemType -cne 'file')) -or
+            ($isWorkflowCreate -and [System.IO.Path]::GetExtension([string]$resolution.path) -cne '.md')) {
             $code = if ($null -ne $resolution.code) { [string]$resolution.code } else { 'READ_FAILED' }
+            if ($isWorkflowCreate -and [System.IO.Path]::GetExtension([string]$resolution.path) -cne '.md') { $code = 'PATH_INVALID' }
             $outcomes = [System.Collections.Generic.List[object]]::new()
             for ($j = 0; $j -lt $targets.Count; $j++) {
                 $outcome = if ($j -lt $i) { 'unchanged' } elseif ($j -eq $i) { 'failed' } else { 'not attempted' }
@@ -566,6 +571,20 @@ function Get-DmChangePlan {
                 -RemainingWork @("Review target $($targets[$i]) and retry the operation.") -Message 'A target could not be resolved as an existing note file.' `
                 -Details ([ordered]@{ target = $targets[$i] })
             return [pscustomobject][ordered]@{ ok = $false; code = $code; result = $result; plan = @() }
+        }
+        if ($isWorkflowCreate) {
+            $parentPath = [System.IO.Path]::GetDirectoryName([string]$resolution.path.Replace('/', [System.IO.Path]::DirectorySeparatorChar))
+            if (-not [string]::IsNullOrWhiteSpace($parentPath)) {
+                $parentPath = $parentPath.Replace([System.IO.Path]::DirectorySeparatorChar, '/')
+                $parent = Resolve-DmVaultTarget -Boundary $Preflight.boundary -Path $parentPath
+                if ($parent.status -cne 'resolved' -or $parent.itemType -cne 'directory') {
+                    $result = New-DmChangeEntryResult -Operation $operation -State Blocked -Code 'TARGET_CONFLICT' -Targets $targets `
+                        -UnchangedTargets $targets -RemainingWork @('Choose a target whose parent directory already exists, then preview again.') `
+                        -Message 'The requested note parent is missing or is not a directory.'
+                    return [pscustomobject][ordered]@{ ok = $false; code = 'TARGET_CONFLICT'; result = $result; plan = @() }
+                }
+                $resolution | Add-Member -NotePropertyName workflowParentResolution -NotePropertyValue $parent -Force
+            }
         }
         $resolutions.Add($resolution)
     }
@@ -583,6 +602,30 @@ function Get-DmChangePlan {
     $encodingFailureIndex = -1
     $classification = Get-DmChangeClassification -Registration $registration -TargetCount $targets.Count
     for ($i = 0; $i -lt $resolutions.Count; $i++) {
+        if ($workflowUpsert -and $resolutions[$i].status -ceq 'missing') {
+            $content = [string]$request.arguments['content']
+            $prepared = ConvertTo-DmPreparedNote -OriginalBytes ([byte[]]@()) -ReplacementText $content
+            if (-not $prepared.ok) {
+                $result = New-DmChangeEntryResult -Operation $operation -State Blocked -Code ([string]$prepared.code) -Targets $targets `
+                    -UnchangedTargets $targets -RemainingWork @('Provide content representable as supported UTF-8, then preview again.') `
+                    -Message ([string]$prepared.message)
+                return [pscustomobject][ordered]@{ ok = $false; code = [string]$prepared.code; result = $result; plan = @() }
+            }
+            $plan.Add([pscustomobject][ordered]@{
+                path = $targets[$i]
+                resolution = $resolutions[$i]
+                parentResolution = $resolutions[$i].workflowParentResolution
+                observedVersion = 'absent'
+                replacementVersion = Get-DmByteFingerprint -Bytes ([byte[]]$prepared.bytes)
+                conversionDecision = 'preserve'
+                replacementBytes = [byte[]]$prepared.bytes
+                unchanged = $false
+                createOnly = $true
+                expectedInputTargets = @()
+                proposedOperation = 'create note'
+            })
+            continue
+        }
         $read = Read-DmVaultTargetBytes -Boundary $Preflight.boundary -Resolution $resolutions[$i]
         if (-not $read.ok) {
             $outcomes = [System.Collections.Generic.List[object]]::new()

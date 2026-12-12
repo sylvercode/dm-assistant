@@ -90,7 +90,9 @@ and applicable session.
 5. **Given** that a run adventure's plans differ from actual outcomes,
    **When** the session is recorded,
    **Then** the adventure plan remains unchanged and the outcomes are recorded
-   only in the appropriate actual-play or evolution content.
+   in the session record when they describe events from that session, or in
+   lore evolution when they establish a changed world fact; if the destination
+   is unclear, the workflow asks the DM rather than inferring it.
 
 ---
 
@@ -453,8 +455,10 @@ SC-008/SC-009 retain their separate human-review protocols and 23/25 thresholds.
 - Existing vault organization is authoritative. The workflow may use confirmed
   mappings but does not migrate, merge, or restructure notes.
 - The DM remains the authority for what occurred, what characters know, whether
-  a change is evolution rather than a contradiction, and whether player-facing
-  content is appropriate for the intended audience.
+  a change is evolution rather than a contradiction, and for selecting the
+  intended audience and content boundary for player-facing material. Suitability
+  is evaluated against that explicit boundary; if it is unclear, delivery waits
+  for DM clarification.
 - If local guidance does not exist, the absence is valid; the workflow still
   applies the shared safeguards and pauses when uncertain note roles affect the
   requested result.
