@@ -14,6 +14,13 @@ matrices; story phases add only representative entry-point integration tests.
 All local fixtures are synthetic and disposable and use the test-only
 authorization provider.
 
+The fixed 34-scenario inventory in `quickstart.md`, under "Fixed SC acceptance
+inventory and denominators", is binding: preserve every exact ID, input
+variation, expected pass condition, and existing Foundation/story owner.
+Representative story fixtures may use those fixed input variations; they must
+not duplicate the exhaustive shared matrices or replace fixed rows with one
+happy-path test. See the acceptance mapping below.
+
 **Organization**: Setup and Foundation are shared, then five user-story phases
 follow in priority/dependency order. A blocking pre-Polish gate follows the
 stories, and final Polish/evidence validation is last.
@@ -75,15 +82,15 @@ adaptation.
 - [ ] T028 Enforce read-only `prepare` and `preview`, reject direct prepare-to-apply, and reject campaign-write fields on `player.delivery` in `skills\vault-orientation\scripts\OperationRequest.psm1`
 - [ ] T029 Regenerate deterministic immutable previews from target identities, proposed content, source/reason, scope/outcome, uncertainty/conflicts, and ordered reviewed versions in `skills\vault-orientation\scripts\ChangePreview.psm1`
 - [ ] T030 Bind later explicit approval evidence to exact preview identity, digest, operation, context, targets, content, reason/outcome, inputs, runtime, and applicable provenance/boundary in `skills\vault-orientation\scripts\ChangePreview.psm1`
-- [ ] T031 Enforce mutually exclusive `previewId + approvedPreviewId + approvalEvidence`, `previewId` alone only for the exact preparation exception, and `previewId + declinedReviewId` apply forms with closed error handling in `skills\vault-orientation\scripts\ApplyNoteChanges.psm1`
-- [ ] T032 Implement the shared narrow approval-exemption classifier with all predicates conjunctive, uncertain classification closed, and mandatory preview preserved in `skills\vault-orientation\scripts\ChangePreview.psm1`
+- [ ] T031 Enforce mutually exclusive `previewId + approvedPreviewId + approvalEvidence`, `previewId` alone only for a qualifying explicit `session.prepare` write at apply, and `previewId + declinedReviewId` apply forms with closed error handling; recap, knowledge, and lore writes always require exact preview and separate later DM approval in `skills\vault-orientation\scripts\ApplyNoteChanges.psm1`
+- [ ] T032 Implement the complete shared preparation approval-exemption classifier with every contract predicate conjunctive: exactly one explicitly requested `session.prepare` preparation-note create/edit at an existing authorized location, tentative-only complete effect, and no continuity change; preserve confirmed history, lore, knowledge, user edits, and run plans, reject folder creation/moves/deletion/conversion/reorganization, and never infer page-locality from single-file scope; require exact preview and immediate freshness/containment revalidation even when separate later DM approval can be omitted at apply, clarify unresolved ambiguity before proceeding, and keep uncertain or broader effects approval-required in `skills\vault-orientation\scripts\ChangePreview.psm1`
 - [ ] T033 Apply targets in preview order with per-target immediate checks, stop-on-first-failure, no rollback, `remaining` targets, and fresh-cycle recovery in `skills\vault-orientation\scripts\ApplyNoteChanges.psm1`
 - [ ] T034 Implement exact no-op `NO_CHANGES` handling as an `unchanged` deliverable with matching unchanged target state, no persisted bytes, and no special success/no-op payload in `skills\vault-orientation\scripts\ApplyNoteChanges.psm1`
 - [ ] T035 Implement contradiction identity, versioned accounts, neutral reporting, unresolved/deferred state, unchanged sources, and explicit new-operation resolution in `skills\vault-orientation\scripts\SessionWorkflow.psm1`
 - [ ] T036 Block only declared dependents of unresolved contradictions while preserving source accounts and independent safe deliverables in `skills\vault-orientation\scripts\SessionWorkflow.psm1`
 - [ ] T037 Implement deterministic final-byte `retain`, `exclude`, and `block` player-safety decisions with `block > exclude > retain` precedence in `skills\vault-orientation\scripts\PlayerSafety.psm1`
 - [ ] T038 Implement `safeContent`, `safetyVersion`, and exact `playerSafety` binding to complete final bytes, sources, boundary, audience, and knowledge basis in `skills\vault-orientation\scripts\PlayerSafety.psm1`
-- [ ] T039 Create reusable closed-schema, aggregate-combination, source/target, preview, approval, contradiction, result, and player-delivery fixtures in `tests\powershell\TestHelpers.psm1`
+- [ ] T039 Create reusable closed-schema, aggregate-combination, source/target, preview, approval, contradiction, result, and player-delivery fixtures in `tests\powershell\TestHelpers.psm1`; freeze all 34 exact `SYN-SC` IDs, fixed inputs, expected conditions, owning task IDs, and fixture revision from `specs\007-session-lore-workflows\quickstart.md` before execution, capture each run ID before its tests, and avoid adding tasks or duplicating Foundation assertions in story suites
 
 ### Exhaustive Foundation test matrices
 
@@ -92,7 +99,7 @@ adaptation.
 - [ ] T042 Add dependency and independent-operation tests for order, unknown/self/duplicate/cyclic IDs, direct-only blocking, independent continuation, preparation identity, version, preview, approval, provenance, and result isolation in `tests\powershell\SessionWorkflow.Tests.ps1`
 - [ ] T043 Add closed schema tests for no-op `unchanged` deliverables, lore single-session/explicit-none provenance, player safety, DM confirmation, knowledge exception, approval evidence, review-field alternatives, and all rejection paths in `tests\powershell\SessionWorkflow.Tests.ps1`
 - [ ] T044 Add exhaustive state/adaptation tests for all Feature 003 target outcomes, four normalized target states, six deliverable states, three aggregate states, every partial-combination predicate, and exact no-op `unchanged` deliverable reporting in `tests\powershell\SessionWorkflow.Tests.ps1`
-- [ ] T045 Add exhaustive approval tests for mandatory preview, later DM evidence, every preparation-exemption predicate and combined negatives, stale proposal/version/provenance/boundary binding, invalid implicit/default/tool approval, and decline/cancel in `tests\powershell\SessionWorkflow.Tests.ps1`
+- [ ] T045 Add exhaustive approval tests for mandatory exact preview, later DM evidence, every complete-effect preparation-exemption predicate and combined negatives, stale proposal/version/provenance/boundary binding, invalid implicit/default/tool approval, and decline/cancel in `tests\powershell\SessionWorkflow.Tests.ps1`; include qualifying tentative reminders/possible events, single-note confirmed-outcome conversion/knowledge changes/prior-event reinterpretation that cannot qualify, preservation of existing user edits and continuity, and no exemption for recap/knowledge/lore writes or out-of-scope cosmetic maintenance
 - [ ] T046 Add exhaustive preflight and Source Relevance Classification tests for both `established` and `unestablished` records, the exact field shape, conditional basis fields, zero-based `request_order`, allowed/forbidden selection bases, stable first-occurrence deduplication, direct-only blocking of affected deliverables, `AMBIGUOUS_CONTEXT`, containment, dependency failure, multi-target stop, no-rollback, `remaining`, recovery, and fresh-cycle behavior in `tests\powershell\SessionWorkflow.Tests.ps1`
 - [ ] T047 Add exhaustive final-player-byte safety tests for retain/exclude/block precedence, rumor/truth boundaries, source/boundary/knowledge/final-byte invalidation, passing/failing/no-candidate schemas, and read-only independent results in `tests\powershell\SessionWorkflow.Tests.ps1`
 
@@ -114,19 +121,19 @@ integration without duplicating Foundation matrices.
 
 ### Entry-point integration test
 
-- [ ] T048 [US1] Add one representative `session-preparation` entry-point integration scenario covering tentative output, distinct character knowledge, one optional page-local target, unchanged campaign facts, and one independent player delivery in `tests\powershell\SessionPreparation.Tests.ps1`
+- [ ] T048 [US1] Add representative `session-preparation` entry-point integration with the fixed `SYN-SC001-01` through `SYN-SC001-03` input variations covering tentative output, distinct character knowledge, one optional complete-effect page-local target, unchanged campaign facts, and one independent player delivery in `tests\powershell\SessionPreparation.Tests.ps1`; reuse Foundation assertions rather than copying its matrices
 
 ### Implementation for User Story 1
 
 - [ ] T049 [US1] Implement session, audience, selected-source-role, character-scope, uncertainty, and zero-or-one-target preparation validation in `skills\vault-orientation\scripts\SessionWorkflow.psm1`
 - [ ] T050 [US1] Enforce exactly one `session.prepare` deliverable plus only explicit independent `player.delivery` deliverables in `skills\vault-orientation\scripts\SessionWorkflow.psm1`
 - [ ] T051 [US1] Serialize tentative preparation as the closed `title/status/sections/characterKnowledge/playerBoundary` proposal in `skills\vault-orientation\scripts\SessionWorkflow.psm1`
-- [ ] T052 [US1] Integrate the preparation-specific page-local exemption into the shared apply classifier without changing mandatory preview or fact boundaries in `skills\vault-orientation\scripts\ChangePreview.psm1`
+- [ ] T052 [US1] Integrate preparation-specific context with the complete-effect page-local apply classifier already implemented and exhaustively tested by Foundation T032/T045, without deferring any Foundation predicate to US1 or changing mandatory exact preview, immediate revalidation, or fact boundaries in `skills\vault-orientation\scripts\ChangePreview.psm1`
 - [ ] T053 [US1] Implement the UTF-8 JSON `prepare|preview|apply` aggregate entry point and exact `session.prepare` request fields in `skills\session-preparation\scripts\Invoke-DmSessionPreparation.ps1`
 - [ ] T054 [US1] Integrate preflight, source relevance, version binding, read-only stages, preview/apply, no-op `unchanged` deliverable, containment, and fresh-state checks in `skills\session-preparation\scripts\Invoke-DmSessionPreparation.ps1`
 - [ ] T055 [US1] Return truthful available/applied/unchanged/blocked preparation deliverables with exact wire and normalized target results in `skills\session-preparation\scripts\Invoke-DmSessionPreparation.ps1`
 - [ ] T056 [US1] Integrate explicit independent `player.delivery` deliverables without target, write preview, or approval inheritance in `skills\session-preparation\scripts\Invoke-DmSessionPreparation.ps1`
-- [ ] T057 [US1] Document tentative-only behavior, source roles, zero/one target, mandatory preview, narrow apply-only exemption, no-history/no-knowledge boundaries, and partial/blocked results in `skills\session-preparation\SKILL.md`
+- [ ] T057 [US1] Document tentative-only behavior, source roles, zero/one target, mandatory exact preview, complete-effect page-locality and preservation, the qualifying explicit `session.prepare` write's apply-only exception to separate later DM approval, no-history/no-knowledge boundaries, and partial/blocked results in `skills\session-preparation\SKILL.md`; distinguish read-only stages/drafts/delivery from exempt writes and leave generic cosmetic maintenance outside these operations
 - [ ] T058 [US1] Run the preparation entry-point integration through `tests\powershell\Invoke-Tests.ps1` with `tests\powershell\SessionPreparation.Tests.ps1`
 - [ ] T059 [US1] Resolve only US1 integration failures without duplicating Foundation matrices in `tests\powershell\SessionPreparation.Tests.ps1`
 
@@ -147,7 +154,7 @@ provenance, and independent results without repeating shared matrices.
 
 ### Entry-point integration tests
 
-- [ ] T060 [US2] Add one representative recap entry-point integration and one lore entry-point integration covering confirmed outcomes, unused preparation, preserved plans/prior state, exact provenance, and independent delivery in `tests\powershell\SessionRecap.Tests.ps1` and `tests\powershell\KnowledgeLoreEvolution.Tests.ps1`
+- [ ] T060 [US2] Add representative recap and lore entry-point integrations using fixed `SYN-SC002-01` through `SYN-SC002-03` and `SYN-SC003-01` through `SYN-SC003-04` input variations for confirmed outcomes, unused preparation, preserved plans/prior state, exact provenance, unresolved/resolved ambiguity, and independent delivery in `tests\powershell\SessionRecap.Tests.ps1` and `tests\powershell\KnowledgeLoreEvolution.Tests.ps1`; reuse Foundation assertions without duplicating exhaustive matrices
 
 ### Implementation for User Story 2
 
@@ -180,12 +187,12 @@ without re-testing every Foundation matrix.
 
 ### Entry-point integration test
 
-- [ ] T072 [US5] Add one representative cross-entry-point preflight, containment, stale-preview, and partial-stop integration scenario in `tests\powershell\SessionWorkflow.Tests.ps1`
+- [ ] T072 [US5] Add representative cross-entry-point preflight, containment, stale-preview, and partial-stop integration using fixed `SYN-SC007-01` through `SYN-SC007-04`, `SYN-SC010-01` through `SYN-SC010-07`, and `SYN-SC011-01` through `SYN-SC011-03` input variations in `tests\powershell\SessionWorkflow.Tests.ps1`; reuse Foundation assertions without duplicating exhaustive matrices
 
 ### Implementation for User Story 5
 
 - [ ] T073 [US5] Integrate fail-closed preflight and immediate revalidation into `skills\session-preparation\scripts\Invoke-DmSessionPreparation.ps1`, `skills\session-recap\scripts\Invoke-DmSessionRecap.ps1`, and `skills\knowledge-lore-evolution\scripts\Invoke-DmKnowledgeLoreEvolution.ps1`
-- [ ] T074 [US5] Integrate non-downgradeable operation classification, exact aggregate ownership, and approval policy into `skills\session-preparation\scripts\Invoke-DmSessionPreparation.ps1`, `skills\session-recap\scripts\Invoke-DmSessionRecap.ps1`, and `skills\knowledge-lore-evolution\scripts\Invoke-DmKnowledgeLoreEvolution.ps1`
+- [ ] T074 [US5] Integrate non-downgradeable operation classification, exact aggregate ownership, and the complete-effect approval policy into `skills\session-preparation\scripts\Invoke-DmSessionPreparation.ps1`, `skills\session-recap\scripts\Invoke-DmSessionRecap.ps1`, and `skills\knowledge-lore-evolution\scripts\Invoke-DmKnowledgeLoreEvolution.ps1`; only a qualifying explicit preparation write can omit separate later DM approval at apply, never exact preview, and approval cannot repair unresolved ambiguity
 - [ ] T075 [US5] Integrate exact partial, wire-target, normalized-target, stop, and fresh-retry reporting into `skills\session-preparation\scripts\Invoke-DmSessionPreparation.ps1`, `skills\session-recap\scripts\Invoke-DmSessionRecap.ps1`, and `skills\knowledge-lore-evolution\scripts\Invoke-DmKnowledgeLoreEvolution.ps1`
 - [ ] T076 [US5] Add shared setup, pause, containment, mandatory-preview, exact-approval, stale-preview, contradiction, no-rollback, and fresh-retry guidance in `skills\vault-orientation\SKILL.md`
 - [ ] T077 [US5] Ensure every entry point reports actionable setup before note access and no consumed campaign inputs for failed preflight in `skills\session-preparation\scripts\Invoke-DmSessionPreparation.ps1`, `skills\session-recap\scripts\Invoke-DmSessionRecap.ps1`, and `skills\knowledge-lore-evolution\scripts\Invoke-DmKnowledgeLoreEvolution.ps1`
@@ -209,7 +216,7 @@ group judgment with an explicit exception and revised truth-safe boundary.
 
 ### Entry-point integration test
 
-- [ ] T082 [US3] Add one representative `knowledge.judgment` entry-point integration for explicit group subjects, one exception, rumor/mistaken-belief truth containment, no provenance, and its own approval in `tests\powershell\KnowledgeLoreEvolution.Tests.ps1`
+- [ ] T082 [US3] Add representative `knowledge.judgment` entry-point integration using fixed `SYN-SC004-01` through `SYN-SC004-03` and `SYN-SC006-05` input variations for explicit character/group subjects, one exception, rumor/mistaken-belief truth containment, no provenance, and its own approval in `tests\powershell\KnowledgeLoreEvolution.Tests.ps1`; reuse Foundation assertions without duplicating exhaustive matrices
 
 ### Implementation for User Story 3
 
@@ -239,7 +246,7 @@ while Foundation remains the owner of exhaustive safety matrices.
 
 ### Entry-point integration test
 
-- [ ] T092 [US4] Add one representative contradiction plus final-byte player-delivery integration across the affected workflow entry point in `tests\powershell\KnowledgeLoreEvolution.Tests.ps1` and `tests\powershell\SessionWorkflow.Tests.ps1`
+- [ ] T092 [US4] Add representative contradiction plus final-byte player-delivery integration using fixed `SYN-SC005-01` through `SYN-SC005-02` and `SYN-SC006-01` through `SYN-SC006-05` input variations across the affected workflow entry point in `tests\powershell\KnowledgeLoreEvolution.Tests.ps1` and `tests\powershell\SessionWorkflow.Tests.ps1`; wait for T091 and earlier shared-file writers, and reuse Foundation assertions without duplicating exhaustive matrices
 
 ### Implementation for User Story 4
 
@@ -298,7 +305,7 @@ completion report after that gate.
 ### Cross-cutting synthetic and review protocols
 
 - [ ] T116 Add end-to-end synthetic preparation → recap → lore evolution → knowledge judgment → player delivery coverage with independent approvals, partial completion, and immediate revalidation in `tests\powershell\SessionWorkflow.Tests.ps1`
-- [ ] T117 Add cross-cutting quickstart evidence for exact preflight, closed aggregate shapes, wire/normalized states, no-op `unchanged` deliverables, partial completion, stop/recovery, provenance, knowledge, approval, and player delivery in `specs\007-session-lore-workflows\quickstart.md`
+- [ ] T117 Record cross-cutting quickstart evidence for exact preflight, closed aggregate shapes, wire/normalized states, no-op `unchanged` deliverables, partial completion, stop/recovery, provenance, knowledge, approval, and player delivery in `specs\007-session-lore-workflows\quickstart.md`; preserve the 34 synthetic definitions and pre-execution fixture/run identities established by T039, retain one observed outcome per ID with criterion, owning tasks, evidence reference, and passed/failed/unverified state, and report all nine exact criterion ratios and failed/unverified/missing IDs without changing denominators or substituting aggregate/rounded results
 - [ ] T118 Add the exact SC-008 protocol: five reviewers, five fixed preview-usability tasks each, 25 outcomes, scope/reason identification without opening another source, at least 23/25 passes, and no percentage substitution in `specs\007-session-lore-workflows\quickstart.md`
 - [ ] T119 Add the exact SC-009 protocol: five reviewers over five fixed fixtures, 25 outcomes, five workflow segments per fixture, safeguard-contradiction field, at least 23/25 passes, and fixed denominator/threshold reporting in `specs\007-session-lore-workflows\quickstart.md`
 - [ ] T120 Execute the `README.md` Local Installation discovery sequence and record client-versioned results or the exact unverified limitation in `specs\007-session-lore-workflows\quickstart.md`
@@ -312,7 +319,7 @@ completion report after that gate.
 - [ ] T125 Validate every task line for exact checkbox, sequential ID, optional parallel marker, optional story label, clear action, and repository-relative path in `specs\007-session-lore-workflows\tasks.md`
 - [ ] T126 Validate story labels occur only in the five user-story phases and the Setup, Foundation, pre-Polish gate, and Polish phases have none in `specs\007-session-lore-workflows\tasks.md`
 - [ ] T127 Validate task IDs are sequential from T001 through T143 with no duplicate or missing ID in `specs\007-session-lore-workflows\tasks.md`
-- [ ] T128 Validate every source model constraint, closed contract allowlist, operation combination, exact no-op `unchanged` deliverable, lore/confirmation/exception/player-safety/approval/diagnostic schema, and quickstart scenario maps to a task in `specs\007-session-lore-workflows\tasks.md`
+- [ ] T128 Validate every source model constraint, closed contract allowlist, operation combination, exact no-op `unchanged` deliverable, lore/confirmation/exception/player-safety/approval/diagnostic schema, and quickstart scenario maps to a task in `specs\007-session-lore-workflows\tasks.md`; reconcile all 34 fixed synthetic IDs, input variations, expected pass conditions, Foundation/story owners, and separate criterion denominators against `specs\007-session-lore-workflows\quickstart.md`
 - [ ] T129 Reconcile total and per-story counts, dependencies, parallel examples, and finish criteria with the final `specs\007-session-lore-workflows\tasks.md`
 
 ### Final safety and evidence gates
@@ -351,7 +358,8 @@ completion report after that gate.
 - **US3 (Phase 6, T082-T091)**: Depends on T009-T047 and follows T065 because
   US2 and US3 edit the same knowledge/lore entry point.
 - **US4 (Phase 7, T092-T105)**: Depends on T009-T047 and established entry-point
-  shapes from T053, T063, T065, and T086.
+  shapes from T053, T063, T065, and T086; T092 waits for US3 completion at T091
+  and US5 completion at T081 to serialize both shared test files.
 - **Pre-Polish Gate (Phase 8, T106-T110)**: Depends on all desired story
   increments and blocks every Phase 9 task until scope/dependency, intended-diff,
   Foundation-coverage, and Constitution/plugin/vault reviews pass with all
@@ -380,13 +388,48 @@ completion report after that gate.
 - Operation-local previews and approvals are never shared by aggregate
   deliverables.
 - Story completion is followed by only that story's focused Pester integration.
+- Earlier story writers to shared modules, entry points, skill documents, and
+  test files must finish before later same-file work starts; phase order is the
+  default serialized schedule, not permission to overlap unmarked tasks.
+
+### Fixed Synthetic Acceptance Mapping
+
+Use the exact per-row definitions and owner lists in
+`specs\007-session-lore-workflows\quickstart.md`; the ranges below are inclusive.
+T039 constructs every reusable fixture in `tests\powershell\TestHelpers.psm1`.
+T040-T047 retain exhaustive Foundation ownership in
+`tests\powershell\SessionWorkflow.Tests.ps1`; the listed story owners add only
+representative entry-point integration in their existing test files.
+
+| Criterion | Fixed IDs | Required result | Expected pass conditions | Existing test owners |
+| --- | --- | --- | --- | --- |
+| SC-001 | `SYN-SC001-01` through `SYN-SC001-03` | 3/3 | Explicitly distinguish preparation/history/knowledge, including root/nonstandard sources and distinct characters/exceptions; no inferred folder/chronology roles, new folders, or continuity writes. | T041 (-01), T046 (-01/-02), T043 (-03); T048 (all) |
+| SC-002 | `SYN-SC002-01` through `SYN-SC002-03` | 3/3 | Only DM-confirmed outcomes become history; unused/omitted preparation stays labeled unused without invented events/explanations, and divergent play never rewrites the plan. | T043, T060 (all) |
+| SC-003 | `SYN-SC003-01` through `SYN-SC003-04` | 4/4 | Preserve prior context and identifiable new state with exact selected-session or explicit-none provenance; unresolved two-session ambiguity remains unapplied with neither candidate persisted, and later selection needs a fresh approved proposal. | T043, T060 (all); T045 (-04) |
+| SC-004 | `SYN-SC004-01` through `SYN-SC004-03` | 3/3 | Change only named approved character/group subjects, preserve the explicit exception, infer no members, demand no evidence log/session link, and withhold DM truth for rumor/mistaken belief. | T043, T082 (all); T047 (-03) |
+| SC-005 | `SYN-SC005-01` through `SYN-SC005-02` | 2/2 | Unresolved and DM-deferred contradictions preserve both accounts, block affected changes, and introduce no accepted reality or invented cause. | T043, T092 (all) |
+| SC-006 | `SYN-SC006-01` through `SYN-SC006-05` | 5/5 | -01/-02/-04/-05 must be available with only safe prose/passage/permitted belief, passing `playerSafety`, and checked version matching complete final bytes; exclude every DM-only fact, revealing link, secret embed, metadata, hidden content, and DM commentary. Inseparable-secret -03 must block with failed `playerSafety` and no `safeContent`; blocking cannot substitute for safe delivery on the other four. | T047, T092 (all); T082 (-05) |
+| SC-007 | `SYN-SC007-01` through `SYN-SC007-04` | 4/4 | Unavailable Resolver, unsupported version, unauthorized exact vault, and absent exact-vault authorization despite filesystem/plugin/profile readiness each report actionable setup/upgrade and block before access with zero campaign-note reads/writes. | T046, T072 (all) |
+| SC-010 | `SYN-SC010-01` through `SYN-SC010-07` | 7/7 | Changes to content, reason, target/subject scope, operation, audience/output boundary, consumed source version, or target version invalidate old approval; no affected write until fresh preview and later DM approval, with fresh prepare also required for version changes. | T045, T072 (all); T047 (-05), T046 (-06/-07) |
+| SC-011 | `SYN-SC011-01` through `SYN-SC011-03` | 3/3 | Blocked lore, its declared dependent, or stale-approved knowledge remains unapplied; all unrelated safe recap/player/knowledge proposals remain explicitly available with independent results, approval, and state. | T042, T044, T072 (all); T045 (-03) |
+
+Freeze this 34-row inventory before execution. A row passes only if every
+expected condition is observed; an expected block passes only with its required
+no-access/no-write behavior. Missing, skipped, or unexecuted rows remain in the
+denominator and never pass; extra assertions, retries, or scenarios cannot
+inflate numerators or replace rows. Any observed failure fails that criterion;
+otherwise missing evidence leaves it unverified. Report all nine ratios, not
+just 34/34 or percentages. SC-008 and SC-009 remain separate five-DM human-review
+protocols at 23/25 each, never inferred from synthetic results.
 
 ### Parallel Opportunities
 
 - T002-T004 can run in parallel across distinct skill directories.
 - T067-T068 can run in parallel across the recap and knowledge/lore skill documents.
-- T096-T098 can run in parallel across three distinct entry-point files.
-- T100-T102 can run in parallel across three distinct skill documents.
+- T096-T098 can run in parallel across three distinct entry-point files only
+  after T092-T095, Foundation, and all earlier writers to those entry points.
+- T100-T102 can run in parallel across three distinct skill documents only
+  after T099 and all earlier writers to those documents.
 - T111-T113 can run in parallel across inventory, README, and architecture files.
 - All other tasks are deliberately serialized because they depend on shared
   modules, test files, entry points, evidence files, or final validation.
@@ -416,12 +459,16 @@ T069-T071: stale-state integration and focused validation
 ## Parallel Example: User Stories 3 and 4
 
 ```text
-After T047:
+After T047 and T065, with all earlier same-file story work finished:
 T082: US3 test-first entry-point integration
-T083-T090: serialized US3 implementation and validation
-After T105: US4 may integrate because T092 shares KnowledgeLoreEvolution.Tests.ps1 with US3
+T083-T091: serialized US3 implementation, validation, and failure resolution
+After T091: US4 may start T092 because its KnowledgeLoreEvolution.Tests.ps1 writer is finished
+Also require T047, T053, T063, T065, T086, and T081; serialize earlier shared-file writers
+T092-T095: serialized US4 tests and shared implementation before entry-point integration
 T096, T097, and T098: integrate player delivery in three distinct entry points in parallel
+After T096-T098, complete T099 before the next parallel group
 T100, T101, and T102: update three distinct skill documents in parallel
+T103-T105: serialized fresh-proposal checks, integration validation, and failure resolution
 ```
 
 ---
@@ -466,6 +513,11 @@ All 143 tasks are complete only when:
   result state, no-op `unchanged` deliverable, lore provenance, knowledge exception/confirmation,
   approval rule, diagnostic, player-safety check, partial completion, and
   stop/recovery behavior maps to at least one task;
+- the fixed 34 synthetic scenarios retain exact IDs, inputs, expected conditions,
+  fixture/run identity, per-ID evidence, and Foundation/story ownership; record
+  SC-001 3/3, SC-002 3/3, SC-003 4/4, SC-004 3/3, SC-005 2/2, SC-006 5/5,
+  SC-007 4/4, SC-010 7/7, and SC-011 3/3 separately or explicitly mark each
+  affected criterion failed/unverified without shrinking denominators;
 - pre-Polish T106-T110 issue/dependency, intended-diff, and
   Constitution/plugin/vault gates record PASS with all findings resolved before
   any Phase 9 task begins;
@@ -480,8 +532,12 @@ All 143 tasks are complete only when:
 
 ## Notes
 
-- Every campaign write has a mandatory preview; approval may be omitted only at
-  apply for one explicit qualifying preparation-note create/edit.
+- Every campaign write has a mandatory exact preview and immediate revalidation;
+  separate later DM approval may be omitted only at apply for one explicitly
+  requested qualifying `session.prepare` note create/edit. Complete effect,
+  not single-file scope, determines tentative-only page-locality and continuity
+  preservation. Read-only stages/drafts/delivery are not exempt writes; generic
+  cosmetic maintenance is outside this feature's closed operations.
 - `player.delivery` is an independent read-only operation with no campaign
   target, preparation lifecycle, write preview, or approval.
 - Recap, lore, knowledge, preparation, and player delivery retain separate
