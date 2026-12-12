@@ -28,6 +28,12 @@ $script:DmWorkflowAggregateStatuses = @('complete', 'partially completed', 'bloc
 $script:DmWorkflowHashPattern = '\Asha256:[0-9a-f]{64}\z'
 
 function Get-DmWorkflowFieldNames {
+    <#
+    .SYNOPSIS
+    Returns the field names exposed by a workflow record.
+    .PARAMETER Value
+    Record whose exact field names are inspected.
+    #>
     param([AllowNull()]$Value)
     if ($Value -is [System.Collections.IDictionary]) { return @($Value.Keys) }
     if ($Value -is [System.Management.Automation.PSCustomObject]) { return @($Value.PSObject.Properties.Name) }
@@ -35,6 +41,14 @@ function Get-DmWorkflowFieldNames {
 }
 
 function Get-DmWorkflowField {
+    <#
+    .SYNOPSIS
+    Reads one exact field from a workflow record.
+    .PARAMETER Value
+    Record to inspect.
+    .PARAMETER Name
+    Exact field name to retrieve.
+    #>
     param([AllowNull()]$Value, [Parameter(Mandatory)][string]$Name)
     if ($Value -is [System.Collections.IDictionary]) {
         foreach ($key in $Value.Keys) {
@@ -54,11 +68,23 @@ function Get-DmWorkflowField {
 }
 
 function Test-DmWorkflowObject {
+    <#
+    .SYNOPSIS
+    Tests whether a value is a supported workflow record.
+    .PARAMETER Value
+    Value to test.
+    #>
     param([AllowNull()]$Value)
     $Value -is [System.Collections.IDictionary] -or $Value -is [System.Management.Automation.PSCustomObject]
 }
 
 function Test-DmWorkflowArray {
+    <#
+    .SYNOPSIS
+    Tests whether a value is an ordered workflow array.
+    .PARAMETER Value
+    Value to test.
+    #>
     param([AllowNull()]$Value)
     $Value -is [array] -or
     ($null -ne $Value -and $Value -is [System.Collections.IList] -and
@@ -66,6 +92,14 @@ function Test-DmWorkflowArray {
 }
 
 function Test-DmWorkflowText {
+    <#
+    .SYNOPSIS
+    Validates non-empty workflow text and its maximum length.
+    .PARAMETER Value
+    Text value to validate.
+    .PARAMETER MaximumLength
+    Maximum permitted number of characters.
+    #>
     param([AllowNull()]$Value, [int]$MaximumLength = 4096)
     if ($Value -isnot [string] -or [string]::IsNullOrWhiteSpace($Value) -or $Value.Length -gt $MaximumLength) {
         return $false
@@ -77,11 +111,33 @@ function Test-DmWorkflowText {
 }
 
 function Add-DmWorkflowValidationError {
+    <#
+    .SYNOPSIS
+    Adds a validation diagnostic to the current request result.
+    .PARAMETER Errors
+    Ordered collection receiving the diagnostic.
+    .PARAMETER Message
+    Safe diagnostic message to append.
+    #>
     param([Parameter(Mandatory)][AllowEmptyCollection()][System.Collections.Generic.List[string]]$Errors, [Parameter(Mandatory)][string]$Message)
     $Errors.Add($Message)
 }
 
 function Test-DmWorkflowExactRecord {
+    <#
+    .SYNOPSIS
+    Validates a closed record against its required and allowed fields.
+    .PARAMETER Value
+    Record to validate.
+    .PARAMETER Allowed
+    Exact field names permitted in the record.
+    .PARAMETER Required
+    Exact field names required in the record.
+    .PARAMETER Label
+    Diagnostic label for the record.
+    .PARAMETER Errors
+    Ordered collection receiving validation diagnostics.
+    #>
     param(
         [AllowNull()]$Value,
         [Parameter(Mandatory)][string[]]$Allowed,
@@ -111,6 +167,16 @@ function Test-DmWorkflowExactRecord {
 }
 
 function Test-DmWorkflowPath {
+    <#
+    .SYNOPSIS
+    Validates a vault-relative workflow path.
+    .PARAMETER Value
+    Path value to validate.
+    .PARAMETER Label
+    Diagnostic label for the path.
+    .PARAMETER Errors
+    Ordered collection receiving validation diagnostics.
+    #>
     param([AllowNull()]$Value, [string]$Label, [AllowEmptyCollection()][System.Collections.Generic.List[string]]$Errors)
     if ($Value -isnot [string] -or -not (Test-DmVaultRelativePath -Path $Value).isValid) {
         Add-DmWorkflowValidationError -Errors $Errors -Message "$Label must be a safe vault-relative path."
@@ -120,6 +186,16 @@ function Test-DmWorkflowPath {
 }
 
 function Test-DmWorkflowIdentity {
+    <#
+    .SYNOPSIS
+    Validates a non-empty workflow identity.
+    .PARAMETER Value
+    Identity value to validate.
+    .PARAMETER Label
+    Diagnostic label for the identity.
+    .PARAMETER Errors
+    Ordered collection receiving validation diagnostics.
+    #>
     param([AllowNull()]$Value, [string]$Label, [AllowEmptyCollection()][System.Collections.Generic.List[string]]$Errors)
     if (-not (Test-DmWorkflowText -Value $Value)) {
         Add-DmWorkflowValidationError -Errors $Errors -Message "$Label must be non-empty text without control characters."
@@ -129,6 +205,18 @@ function Test-DmWorkflowIdentity {
 }
 
 function Test-DmWorkflowSourceRecords {
+    <#
+    .SYNOPSIS
+    Validates ordered source records and their permitted roles.
+    .PARAMETER Sources
+    Ordered source records to validate.
+    .PARAMETER AllowedRoles
+    Exact roles permitted for this operation.
+    .PARAMETER Label
+    Diagnostic label for the source collection.
+    .PARAMETER Errors
+    Ordered collection receiving validation diagnostics.
+    #>
     param(
         [AllowNull()]$Sources,
         [Parameter(Mandatory)][string[]]$AllowedRoles,
@@ -167,6 +255,20 @@ function Test-DmWorkflowSourceRecords {
 }
 
 function Test-DmWorkflowTargetRecords {
+    <#
+    .SYNOPSIS
+    Validates ordered target records and their count bounds.
+    .PARAMETER Targets
+    Ordered target records to validate.
+    .PARAMETER Label
+    Diagnostic label for the target collection.
+    .PARAMETER Errors
+    Ordered collection receiving validation diagnostics.
+    .PARAMETER Minimum
+    Minimum permitted number of targets.
+    .PARAMETER Maximum
+    Maximum permitted number of targets.
+    #>
     param(
         [AllowNull()]$Targets,
         [Parameter(Mandatory)][string]$Label,
@@ -205,6 +307,16 @@ function Test-DmWorkflowTargetRecords {
 }
 
 function Test-DmWorkflowSessionRecord {
+    <#
+    .SYNOPSIS
+    Validates an explicit session identity and label record.
+    .PARAMETER Value
+    Session record to validate.
+    .PARAMETER Label
+    Diagnostic label for the record.
+    .PARAMETER Errors
+    Ordered collection receiving validation diagnostics.
+    #>
     param([AllowNull()]$Value, [string]$Label, [AllowEmptyCollection()][System.Collections.Generic.List[string]]$Errors)
     $valid = Test-DmWorkflowExactRecord -Value $Value -Allowed @('identity', 'label') -Required @('identity', 'label') -Label $Label -Errors $Errors
     if ($valid) {
@@ -217,6 +329,16 @@ function Test-DmWorkflowSessionRecord {
 }
 
 function Test-DmWorkflowPreparationContent {
+    <#
+    .SYNOPSIS
+    Validates a tentative preparation proposal.
+    .PARAMETER Value
+    Preparation content to validate.
+    .PARAMETER Label
+    Diagnostic label for the proposal.
+    .PARAMETER Errors
+    Ordered collection receiving validation diagnostics.
+    #>
     param([AllowNull()]$Value, [string]$Label, [AllowEmptyCollection()][System.Collections.Generic.List[string]]$Errors)
     $valid = Test-DmWorkflowExactRecord -Value $Value `
         -Allowed @('title', 'status', 'sections', 'characterKnowledge', 'playerBoundary') `
@@ -279,6 +401,18 @@ function Test-DmWorkflowPreparationContent {
 }
 
 function Test-DmWorkflowStringArray {
+    <#
+    .SYNOPSIS
+    Validates an ordered array of unique-shape workflow text values.
+    .PARAMETER Value
+    Array to validate.
+    .PARAMETER Label
+    Diagnostic label for the array.
+    .PARAMETER Errors
+    Ordered collection receiving validation diagnostics.
+    .PARAMETER Minimum
+    Minimum permitted number of values.
+    #>
     param([AllowNull()]$Value, [string]$Label, [AllowEmptyCollection()][System.Collections.Generic.List[string]]$Errors, [int]$Minimum = 0)
     if (-not (Test-DmWorkflowArray -Value $Value) -or $Value.Count -lt $Minimum) {
         Add-DmWorkflowValidationError $Errors "$Label must be an ordered string array."
@@ -292,6 +426,16 @@ function Test-DmWorkflowStringArray {
 }
 
 function Test-DmWorkflowConfirmation {
+    <#
+    .SYNOPSIS
+    Validates an explicit DM-confirmation record.
+    .PARAMETER Value
+    Confirmation record to validate.
+    .PARAMETER Label
+    Diagnostic label for the record.
+    .PARAMETER Errors
+    Ordered collection receiving validation diagnostics.
+    #>
     param([AllowNull()]$Value, [string]$Label, [AllowEmptyCollection()][System.Collections.Generic.List[string]]$Errors)
     $valid = Test-DmWorkflowExactRecord $Value @('kind', 'sourceIdentity', 'recordedBasis') `
         @('kind', 'sourceIdentity', 'recordedBasis') $Label $Errors
@@ -306,6 +450,16 @@ function Test-DmWorkflowConfirmation {
 }
 
 function Test-DmWorkflowKnowledgeJudgment {
+    <#
+    .SYNOPSIS
+    Validates a closed knowledge judgment and its explicit exceptions.
+    .PARAMETER Value
+    Knowledge judgment to validate.
+    .PARAMETER Label
+    Diagnostic label for the judgment.
+    .PARAMETER Errors
+    Ordered collection receiving validation diagnostics.
+    #>
     param([AllowNull()]$Value, [string]$Label, [AllowEmptyCollection()][System.Collections.Generic.List[string]]$Errors)
     $valid = Test-DmWorkflowExactRecord $Value `
         @('kind', 'scope', 'subjects', 'exceptions', 'content', 'status', 'truthReference') `
@@ -369,6 +523,16 @@ function Test-DmWorkflowKnowledgeJudgment {
 }
 
 function Test-DmWorkflowPlayerDeliveryRequest {
+    <#
+    .SYNOPSIS
+    Validates an independent read-only player-delivery request.
+    .PARAMETER Value
+    Delivery request to validate.
+    .PARAMETER Label
+    Diagnostic label for the request.
+    .PARAMETER Errors
+    Ordered collection receiving validation diagnostics.
+    #>
     param([AllowNull()]$Value, [string]$Label, [AllowEmptyCollection()][System.Collections.Generic.List[string]]$Errors)
     $valid = Test-DmWorkflowExactRecord $Value @('audience', 'intendedBoundary', 'sourceRefs', 'knowledgeBasis') `
         @('audience', 'intendedBoundary', 'sourceRefs') $Label $Errors
@@ -427,6 +591,18 @@ function Test-DmWorkflowPlayerDeliveryRequest {
 }
 
 function Test-DmWorkflowOperationRequest {
+    <#
+    .SYNOPSIS
+    Validates an operation-specific workflow request.
+    .PARAMETER Value
+    Operation request to validate.
+    .PARAMETER Operation
+    Fixed registered operation identifier.
+    .PARAMETER Action
+    Requested workflow stage.
+    .PARAMETER Errors
+    Ordered collection receiving validation diagnostics.
+    #>
     param(
         [AllowNull()]$Value,
         [Parameter(Mandatory)][string]$Operation,
@@ -571,6 +747,18 @@ function Test-DmWorkflowOperationRequest {
 }
 
 function Test-DmWorkflowStageFields {
+    <#
+    .SYNOPSIS
+    Validates stage-specific fields for one operation request.
+    .PARAMETER Request
+    Operation request to validate.
+    .PARAMETER Operation
+    Fixed registered operation identifier.
+    .PARAMETER Action
+    Requested workflow stage.
+    .PARAMETER Errors
+    Ordered collection receiving validation diagnostics.
+    #>
     param(
         [AllowNull()]$Request,
         [Parameter(Mandatory)][string]$Operation,
@@ -668,6 +856,16 @@ function Test-DmWorkflowStageFields {
 }
 
 function Test-DmWorkflowRequest {
+    <#
+    .SYNOPSIS
+    Validates a closed aggregate workflow request.
+    .PARAMETER Owner
+    Entry-point owner for the aggregate.
+    .PARAMETER Action
+    Requested workflow stage.
+    .PARAMETER Request
+    Complete aggregate request to validate.
+    #>
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][ValidateSet('session-preparation', 'session-recap', 'knowledge-lore-evolution')][string]$Owner,
@@ -817,31 +1015,46 @@ function Test-DmWorkflowRequest {
             if (-not $ids.Contains($dependency)) { Add-DmWorkflowValidationError $errors 'deliverable dependency references an unknown deliverableId.' }
         }
     }
-    $visiting = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
-    $visited = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
-    $visit = $null
-    $visit = {
-        param([string]$Id)
-        if ($visiting.Contains($Id)) { return $false }
-        if ($visited.Contains($Id)) { return $true }
-        [void]$visiting.Add($Id)
-        foreach ($dependency in $dependencyMap[$Id]) {
-            if ($dependencyMap.ContainsKey($dependency) -and -not (& $visit $dependency)) { return $false }
-        }
-        [void]$visiting.Remove($Id)
-        [void]$visited.Add($Id)
-        $true
+    $dependents = [System.Collections.Generic.Dictionary[string, System.Collections.Generic.List[string]]]::new([System.StringComparer]::Ordinal)
+    $remainingDependencies = [System.Collections.Generic.Dictionary[string, int]]::new([System.StringComparer]::Ordinal)
+    foreach ($id in $dependencyMap.Keys) {
+        $dependents[$id] = [System.Collections.Generic.List[string]]::new()
+        $remainingDependencies[$id] = 0
     }
     foreach ($id in $dependencyMap.Keys) {
-        if (-not (& $visit $id)) {
-            Add-DmWorkflowValidationError $errors 'deliverable dependency references must be acyclic.'
-            break
+        foreach ($dependency in $dependencyMap[$id]) {
+            if ($dependencyMap.ContainsKey($dependency)) {
+                $remainingDependencies[$id]++
+                $dependents[$dependency].Add($id)
+            }
         }
+    }
+    $ready = [System.Collections.Generic.Queue[string]]::new()
+    foreach ($id in $remainingDependencies.Keys) {
+        if ($remainingDependencies[$id] -eq 0) { $ready.Enqueue($id) }
+    }
+    $processed = 0
+    while ($ready.Count -gt 0) {
+        $id = $ready.Dequeue()
+        $processed++
+        foreach ($dependent in $dependents[$id]) {
+            $remainingDependencies[$dependent]--
+            if ($remainingDependencies[$dependent] -eq 0) { $ready.Enqueue($dependent) }
+        }
+    }
+    if ($processed -lt $dependencyMap.Count) {
+        Add-DmWorkflowValidationError $errors 'deliverable dependency references must be acyclic.'
     }
     & $finish ($errors.Count -eq 0)
 }
 
 function Test-DmWorkflowResult {
+    <#
+    .SYNOPSIS
+    Validates the outer shape of an aggregate workflow result.
+    .PARAMETER WorkflowResult
+    Result record to validate.
+    #>
     [CmdletBinding()]
     param([Parameter(Mandatory)][AllowNull()]$WorkflowResult)
     $errors = [System.Collections.Generic.List[string]]::new()
@@ -869,6 +1082,24 @@ function Test-DmWorkflowResult {
 }
 
 function New-DmWorkflowResult {
+    <#
+    .SYNOPSIS
+    Creates a closed aggregate workflow result envelope.
+    .PARAMETER WorkflowRequestId
+    Stable aggregate request identity.
+    .PARAMETER Stage
+    Completed workflow stage.
+    .PARAMETER OverallStatus
+    Aggregate completion status.
+    .PARAMETER Deliverables
+    Ordered deliverable results.
+    .PARAMETER OperationResults
+    Ordered independent runtime operation results.
+    .PARAMETER BlockedItems
+    Ordered blocking diagnostics.
+    .PARAMETER Conflicts
+    Ordered conflict diagnostics.
+    #>
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][string]$WorkflowRequestId,
