@@ -324,6 +324,37 @@
   - Apply-all-or-none across deliverables was rejected because it discards safe
     work and hides partial state.
 
+### Approval applicability and fixed acceptance denominators (A1/A2)
+
+- **Decision**: Interpret Constitution III by complete operation effect, not
+  file count. Only one explicit tentative preparation-note create/edit can be
+  page-local and non-continuity-changing within the feature's closed write
+  operations. The common contract's Constitution III applicability table
+  defines the mapping; recap/history, knowledge, and world-state writes retain
+  later approval. Read-only stages/delivery are not exempt writes. Generic
+  cosmetic maintenance is outside the exposed operations, not an additional
+  exemption or a reason to amend the Constitution.
+- **Rationale**: This reconciles US5/FR-020 with the Constitution while keeping
+  every write's exact preview, freshness, containment, and user control.
+  Single-note consequential writes remain consequential; unresolved ambiguity
+  needs clarification rather than inferred authorization.
+- **Alternatives considered**: Broadening the exemption to every one-note
+  operation would silently permit continuity changes. Requiring redundant
+  approval for clearly requested tentative local edits would discard the
+  constitutional exemption. Neither is needed by the existing closed scope.
+- **Decision**: Freeze the quickstart's 34 synthetic scenario IDs and expected
+  outcomes, mapped to existing Foundation/story test owners. SC-001-SC-007 and
+  SC-010-SC-011 require respectively 3/3, 3/3, 4/4, 3/3, 2/2, 5/5, 4/4, 7/7,
+  and 3/3 passes. Missing/skipped evidence never shrinks a denominator;
+  additional tests never replace fixed rows.
+- **Rationale**: Fixed scenario-level counts make 100% reproducible without
+  counting assertions or runner invocations. Planned fixtures remain separate
+  from observed local evidence, installed-client/production qualification, and
+  the unchanged SC-008/SC-009 human protocols requiring 23/25 each.
+- **Alternatives considered**: A floating representative-fixture denominator
+  makes failures disappear through selection. Rebuilding tasks or merging
+  human and synthetic scores would change unrequested scope and evidence.
+
 ### Multi-target application and failure
 
 - **Decision**: Apply one target at a time with the shared safe writer and stop

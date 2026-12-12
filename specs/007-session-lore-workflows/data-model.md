@@ -863,6 +863,16 @@ A `Change Target` is identified within an operation by
    requires approval.
 5. A target changed after preview requires a fresh preparation and preview.
 
+`content_scope` and `continuity_impact` describe observed complete effects;
+request labels cannot prove exemption. For these closed operations, only one
+tentative preparation-note create/edit can be both page-local and
+non-continuity-changing. Recap, knowledge, and lore writes retain later approval
+even for one target; read-only stages/delivery are not exempt writes. Generic
+cosmetic page maintenance is outside this feature. Classification must follow
+the common contract's
+[Constitution III applicability](contracts/session-workflow-common-contract.md#constitution-iii-applicability)
+and the preparation contract's exact predicate without widening either.
+
 ### Lifecycle
 
 `proposed -> previewed -> approved -> applied | unchanged | failed | remaining`

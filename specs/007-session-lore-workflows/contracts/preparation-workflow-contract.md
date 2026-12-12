@@ -131,6 +131,17 @@ fact-changing work must be submitted to the separately registered recap,
 knowledge, or lore operation and receive its own preview and approval; it
 cannot be made approval-free by calling it preparation.
 
+For this predicate, page-local means the complete change stays in the one
+explicitly requested preparation note at an existing authorized location and
+preserves existing confirmed history, lore, knowledge, user edits, and run
+adventure plans. Only tentative content may change: adding a possible event or
+tentative reminder can qualify; establishing an outcome, changing knowledge,
+reinterpreting prior events, or converting the note to a recap cannot.
+Single-file scope alone proves nothing. See the common contract's
+[Constitution III applicability](session-workflow-common-contract.md#constitution-iii-applicability)
+for the complete operation mapping and the distinction from out-of-scope
+generic page maintenance.
+
 ## Preparation result
 
 On a successful prepare, the one deliverable adds:

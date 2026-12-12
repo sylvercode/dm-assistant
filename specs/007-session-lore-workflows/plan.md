@@ -71,6 +71,17 @@ contradictions, source relevance, final player-byte safety, stale inputs, path
 escape, and dependency failure. Run
 `pwsh -NoProfile -File tests\powershell\Invoke-Tests.ps1`.
 
+The fixed synthetic acceptance inventory is the 34 scenario IDs in
+[quickstart.md](quickstart.md#fixed-sc-acceptance-inventory-and-denominators).
+SC-001-SC-007 and SC-010-SC-011 require respectively **3/3, 3/3, 4/4, 3/3,
+2/2, 5/5, 4/4, 7/7, and 3/3** passes. Each ID has a fixed input variation,
+expected result, and existing Foundation/story test-task owner. Score scenarios,
+not assertions or runner invocations; missing/skipped/unexecuted rows remain
+in the denominator, and extra tests cannot substitute. T039 supplies reusable
+fixtures, Foundation T040-T047 retains exhaustive ownership, and story tasks
+remain representative entry-point integration. This does not regenerate
+`tasks.md` or claim those planned checks have passed.
+
 Human review evidence is separate from synthetic Pester evidence. For SC-008,
 five reviewers independently assess five fixed preview tasks each; at least
 23/25 attempts must identify the scope and reason for every consequential
@@ -135,6 +146,30 @@ Feature 003 wire contract. Multiple-campaign routing, fresh-campaign cleanup,
 automatic contradiction resolution, vault migration, dynamic template
 execution, and bulk reorganization are out of scope.
 
+### Approval interpretation (A1)
+
+Constitution III's local-edit exemption remains intact. Within this feature,
+page-local and non-continuity-changing mean the complete effect stays in one
+explicitly requested preparation note at an existing authorized location,
+changes only tentative material, and preserves history, lore, knowledge, user
+edits, and run adventure plans. Single-file size is not a safety classification.
+Only `session.prepare` can qualify under its exact conjunctive predicate.
+`session.recap`, `knowledge.judgment`, and `lore.evolution` write actual-play,
+knowledge, or world state, so one-note requests still require an exact preview
+and explicit later DM approval. Read-only prepare/preview, drafts, and
+`player.delivery` have no write approval and are not exempt writes; delivery
+retains its final-byte safety gate.
+
+Generic cosmetic maintenance of recap/lore/knowledge pages is outside these
+closed domain operations, not an additional in-scope operation denied the
+constitutional local-edit exemption. No Constitution amendment or new policy
+decision is needed. Broader/destructive/consequential or uncertain effects
+cannot use the preparation exemption; unresolved relevant ambiguity needs DM
+clarification first. The common contract's
+[Constitution III applicability](contracts/session-workflow-common-contract.md#constitution-iii-applicability)
+owns this operation mapping; the preparation contract still owns the exact
+preview and apply-only predicate.
+
 ### Contract authority
 
 Implementation and tests MUST defer to these exact closed sections rather than
@@ -174,7 +209,7 @@ reconstructing behavior from task titles:
 |---|---|---|
 | I. Preserve the Plugin Architecture | PASS | Add immediate-child portable skills; reuse shared Foundation; assign exact aggregate ownership by contract; add no manifest component paths, agents, hooks, or placeholder MCP servers. |
 | II. Keep the Campaign Vault Separate | PASS | Resolve campaign content only inside the explicitly established and authorized vault; use disposable fixtures and plugin-owned resources; require final diff scans for real campaign data and secrets. |
-| III. Preserve Campaign Continuity and User Control | PASS | Preserve existing notes and adventure plans; bind approvals to exact previews; select only confirmed or unambiguously related sources; keep contradictions unresolved until DM direction. |
+| III. Preserve Campaign Continuity and User Control | PASS | Apply the explicit operation-effect mapping above: only the qualifying tentative local preparation write omits redundant approval; consequential one-note operations retain later approval. Preserve notes/plans, mandatory exact previews, and unresolved contradictions. |
 | IV. Respect Character Knowledge and Player Safety | PASS | Separate preparation, actual play, DM judgments, lore evolution, and an independent final-byte player-delivery check with complete no-leak blocking. |
 | V. Distinguish Proposals from Implemented Behavior | PASS | Keep SC-008/SC-009 human evidence, local synthetic evidence, installed-client evidence, and production qualification separate; require a blocking pre-Polish scope/dependency gate and final intended-diff audit. |
 
@@ -301,7 +336,7 @@ the shared operation registry.
 |---|---|---|
 | I. Preserve the Plugin Architecture | PASS | Three portable immediate-child skills reuse Foundation runtime behavior under `vault-orientation`; exact request/result and aggregate-combination authority is linked to closed contracts; no component-path additions or placeholders are introduced. |
 | II. Keep the Campaign Vault Separate | PASS | Inputs and writes are vault-relative or normalized in-vault paths with final containment checks; plugin resources remain under their owning skills; final evidence requires real-campaign and secret scans. |
-| III. Preserve Campaign Continuity and User Control | PASS | Independent operations distinguish preparation from facts, stop on conflicts, preserve adventure plans, apply confirmed-source relevance, immediately revalidate consumed state, and bind every write to an exact preview; approval may be omitted only for one explicit qualifying preparation-note create/edit at apply. |
+| III. Preserve Campaign Continuity and User Control | PASS | The common contract maps the constitutional local-edit exemption to the sole qualifying tentative preparation write, not file count; other domain writes remain consequential and generic cosmetic maintenance is outside scope. Every write retains exact preview/revalidation; unresolved ambiguity needs clarification and consequential writes need later approval. |
 | IV. Respect Character Knowledge and Player Safety | PASS | Explicit knowledge audiences, exceptions, evolution state, and provenance rules are first-class contract data. Optional `player.delivery` is an independent read-only operation whose complete final content, boundary, and knowledge basis are rechecked immediately before delivery and never reported as applied. |
 | V. Distinguish Proposals from Implemented Behavior | PASS | Foundation owns exhaustive synthetic matrices; story tests are integration-only; the design separates human, local synthetic, installed-client, and production evidence and requires the pre-Polish intended-diff gate plus final constitution audit. |
 

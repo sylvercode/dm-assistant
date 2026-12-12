@@ -424,6 +424,34 @@ The only documented exception is the exact single preparation-note predicate
 in the preparation contract; every exception candidate still receives a
 preview.
 
+### Constitution III applicability
+
+Page-local is a semantic boundary, not a one-file shortcut. A qualifying
+preparation write changes only tentative material in one explicitly requested
+preparation note in an existing authorized location, preserving confirmed
+history, lore, knowledge, user edits, and run adventure plans. Its complete
+effect must exclude another note, folder creation, deletion, movement,
+conversion, reorganization, or any continuity change. The exact conjunctive
+predicate remains owned by the preparation contract.
+
+| Operation/stage | Applicability | Preview and later write approval |
+| --- | --- | --- |
+| `session.prepare` with one qualifying preparation-note create/edit | Clearly requested local, non-continuity-changing write under Constitution III. | Exact preview mandatory; separate later approval may be omitted only at apply when every predicate holds. |
+| Other valid `session.prepare` write | Broader or uncertain effects do not establish the exemption. | Exact preview and later explicit approval required; unresolved relevant ambiguity must first be clarified. |
+| `session.recap` write | Establishes/changes confirmed actual-play history, including a one-note request. | Exact preview and later explicit approval required. |
+| `knowledge.judgment` write | Establishes/changes character or group knowledge, including one subject/note. | Exact preview and later explicit approval required. |
+| `lore.evolution` write | Establishes/changes world state, including one lore note. | Exact preview and later explicit approval required. |
+| Read-only prepare/preview, draft-only result, or `player.delivery` | No campaign write; not an approval-exempt write. | No write approval; player delivery retains its independent final-byte safety gate. |
+
+No other in-scope write qualifies: these are closed domain operations, not
+generic page-maintenance interfaces. Spelling/formatting-only maintenance of
+an existing recap, lore, or knowledge page is outside these operation schemas;
+do not relabel it as a fact-changing operation or infer a new exemption.
+Constitution III's local-edit rule continues to apply outside this feature.
+This interpretation neither amends the Constitution nor authorizes new
+operations. A no-op outcome also does not bypass the chosen write operation's
+preview/approval lifecycle.
+
 Approval binds to operation, canonical vault, campaign/group, targets,
 proposed content, source/reason, inputs, dependency/runtime versions, and
 safety result. Any change invalidates it with `TARGET_CONFLICT` for changed

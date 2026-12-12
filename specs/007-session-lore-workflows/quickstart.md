@@ -504,6 +504,20 @@ requires later explicit DM approval. `session.prepare` accepts zero or one
 target; several notes must be separate deliverables/workflows, not one
 multi-target preparation operation.
 
+Apply the common contract's
+[Constitution III applicability](contracts/session-workflow-common-contract.md#constitution-iii-applicability)
+mapping rather than treating one file as harmless. A local preparation write
+changes only tentative material in the one explicitly requested note at an
+existing authorized location and preserves history, lore, knowledge, user
+edits, and run adventure plans. A tentative reminder can qualify; converting
+it into a confirmed event cannot. No other in-scope write qualifies: recap,
+knowledge, and lore operations write consequential domain state even on one
+page, while generic cosmetic maintenance is outside their closed schemas.
+The Constitution's local-edit rule remains unchanged outside this feature.
+Read-only stages/drafts and player delivery are not approval-exempt writes.
+Unresolved relevant ambiguity needs clarification; later approval alone cannot
+establish missing facts or make an unsafe change safe.
+
 Never validate preparation by observing a history, knowledge, lore, or adventure-plan change; those are all invalid outcomes.
 
 ### 2. Session recap
@@ -582,6 +596,105 @@ therefore be independently `available` while a separate campaign write is
 blocked, failed, or awaiting approval.
 
 ## Synthetic scenario matrix
+
+### Fixed SC acceptance inventory and denominators
+
+The following 34 scenario IDs are the fixed local synthetic inventory for
+SC-001–SC-007 and SC-010–SC-011. Each row is one scored scenario, not one
+assertion, reviewer attempt, test case, or runner invocation. Its ID, input
+variation, expected condition, and criterion membership must remain unchanged
+within an evidence run. Use disposable synthetic vaults and the test-only
+authorization provider only. These are planned acceptance checks, not evidence
+that implementation or qualification has occurred.
+
+Map these rows into the **existing** owning test tasks below; T039 owns reusable
+fixture construction for every row. Foundation tasks own shared exhaustive
+behavior; story tasks own representative entry-point integration only. This
+inventory neither creates tasks nor requires duplicating Foundation matrices
+in story suites. The broader scenario checklist below remains complementary:
+its rows and extra tests do not increase or replace these denominators.
+
+| Exact scenario ID | Criterion | Fixed synthetic input variation and expected pass condition | Existing owning test task IDs |
+| --- | --- | --- | --- |
+| SYN-SC001-01 | SC-001 | Preparation combines a tentative plan, confirmed history, and established knowledge; all three are explicitly distinguishable in output without folder or chronology inference, and no history/lore/knowledge write occurs. | T041, T046, T048 |
+| SYN-SC001-02 | SC-001 | Preparation uses a confirmed root/nonstandard source with no conventional folder; output explicitly distinguishes tentative preparation, confirmed history, and established knowledge without creating folders or inferring roles. | T046, T048 |
+| SYN-SC001-03 | SC-001 | Preparation includes two characters with distinct knowledge and one exception; output distinguishes preparation/history/knowledge and preserves each character's explicit scope without folder or chronology inference. | T043, T048 |
+| SYN-SC002-01 | SC-002 | Recap contains one confirmed used item and one explicitly unused prepared item; only the confirmed outcome becomes an event, and the unused item remains labeled unused. | T043, T060 |
+| SYN-SC002-02 | SC-002 | DM confirms one outcome and explicitly marks all other prepared items unused while omitting their details from the narration; omitted items remain labeled unused, and no extra event or explanation is inferred. | T043, T060 |
+| SYN-SC002-03 | SC-002 | Confirmed play diverges from an adventure plan and leaves one prepared item unused; only confirmed play becomes history, unused material stays labeled unused, and the plan is unchanged. | T043, T060 |
+| SYN-SC003-01 | SC-003 | Lore evolution has one DM-confirmed applicable session; prior context remains, new state is identifiable, and the exact session link is retained. | T043, T060 |
+| SYN-SC003-02 | SC-003 | Lore evolution has explicit DM-confirmed none provenance; prior context remains, new state is identifiable, and no session reference is invented. | T043, T060 |
+| SYN-SC003-03 | SC-003 | Two sessions plausibly apply and the DM has not selected one or confirmed none; evolution remains unapplied, prior context is unchanged, and neither candidate is persisted as provenance. | T043, T060 |
+| SYN-SC003-04 | SC-003 | The same two-session ambiguity is resolved by a later explicit DM selection and a fresh approved proposal; prior context remains, new state is identifiable, and only the selected session is linked. | T043, T045, T060 |
+| SYN-SC004-01 | SC-004 | Knowledge judgment names one character with no evidence log or session link; the approved change affects only that character and does not demand either provenance artifact. | T043, T082 |
+| SYN-SC004-02 | SC-004 | Judgment names an explicit group membership and one absent-member exception with no evidence log or session link; requested subjects change, the exception remains preserved, and no unnamed member is inferred. | T043, T082 |
+| SYN-SC004-03 | SC-004 | Explicit group judgment assigns rumor/mistaken belief while retaining a named exception and withholding DM truth; only requested subjects change, the exception remains, and no evidence log or session link is required. | T043, T047, T082 |
+| SYN-SC005-01 | SC-005 | Two selected source accounts conflict with no DM decision; both remain unchanged, affected change is blocked, and no accepted reality or causal explanation is introduced. | T043, T092 |
+| SYN-SC005-02 | SC-005 | DM explicitly defers the same contradiction; both accounts remain unchanged and the unresolved-deferred result introduces neither accepted reality nor a causal explanation. | T043, T092 |
+| SYN-SC006-01 | SC-006 | Handout source separates approved safe prose from a DM-only fact; result is available with only safe prose and no DM-only fact in final bytes. | T047, T092 |
+| SYN-SC006-02 | SC-006 | Read-aloud source separates the exact approved passage from a revealing link and commentary; result is available with only the passage and no link or revealing context. | T047, T092 |
+| SYN-SC006-03 | SC-006 | Requested handout depends inseparably on a secret embed and no safe candidate can be established; result is blocked with no handout bytes and failed playerSafety. | T047, T092 |
+| SYN-SC006-04 | SC-006 | Handout has approved safe prose plus removable DM-only metadata; result is available with only safe prose and no DM-only metadata in final bytes. | T047, T092 |
+| SYN-SC006-05 | SC-006 | Audience knows an explicit rumor/mistaken belief, not its separately labeled DM truth; result is available with only the permitted belief and no underlying truth or revealing reference. | T047, T082, T092 |
+| SYN-SC007-01 | SC-007 | Required Resolver dependency is unavailable; workflow reports actionable setup and blocked-before-access with zero campaign-note reads or writes. | T046, T072 |
+| SYN-SC007-02 | SC-007 | Required Resolver dependency is below the supported version; workflow reports actionable upgrade setup and blocked-before-access with zero campaign-note reads or writes. | T046, T072 |
+| SYN-SC007-03 | SC-007 | Dependency exists but is unauthorized for the exact synthetic vault; workflow reports actionable exact-vault setup and blocked-before-access with zero campaign-note reads or writes. | T046, T072 |
+| SYN-SC007-04 | SC-007 | Exact-vault authorization is absent despite filesystem/plugin/profile readiness; workflow reports actionable authorization setup and blocked-before-access with zero campaign-note reads or writes. | T046, T072 |
+| SYN-SC010-01 | SC-010 | Approved proposal content changes before apply; old approval cannot authorize changed bytes, and no affected write occurs until a fresh preview and later DM approval. | T045, T072 |
+| SYN-SC010-02 | SC-010 | Approved proposal reason changes before apply; old approval is rejected and no affected write occurs until a fresh preview and later DM approval. | T045, T072 |
+| SYN-SC010-03 | SC-010 | Approved proposal target/subject scope changes before apply; old approval is rejected and no affected write occurs until a fresh preview and later DM approval. | T045, T072 |
+| SYN-SC010-04 | SC-010 | Approved proposal operation changes before apply; old approval is rejected and no affected write occurs until a fresh preview and later DM approval. | T045, T072 |
+| SYN-SC010-05 | SC-010 | Approved proposal audience/output boundary changes before apply; old approval is rejected and no affected write occurs until a fresh preview and later DM approval. | T045, T047, T072 |
+| SYN-SC010-06 | SC-010 | A consumed source version changes after approval; stale binding blocks the affected write and requires fresh prepare/preview/later DM approval rather than reusing approval. | T045, T046, T072 |
+| SYN-SC010-07 | SC-010 | Target version changes after approval; stale binding blocks the affected write and requires fresh prepare/preview/later DM approval rather than reusing approval. | T045, T046, T072 |
+| SYN-SC011-01 | SC-011 | Multi-deliverable request has one blocked lore change and independent safe recap/player output; every safe unblocked deliverable is identified as available and the blocked lore target remains unchanged. | T042, T044, T072 |
+| SYN-SC011-02 | SC-011 | One blocked change has a directly dependent change and an unrelated safe knowledge proposal; blocked campaign changes remain unapplied and the unrelated safe proposal is identified as available without inherited approval/state. | T042, T044, T072 |
+| SYN-SC011-03 | SC-011 | A recap workflow includes one independent knowledge change with stale approval alongside a safe read-only recap draft and independent player output; blocked knowledge change remains unapplied and every safe unblocked deliverable is identified as available with its own result. | T042, T044, T045, T072 |
+
+For each criterion, 100% means **all** its fixed rows pass:
+
+Every available SC-006 result must exclude all DM-only facts, revealing links,
+secret embeds, metadata, hidden content, and surrounding DM commentary, not
+only the row's named hazard. It must have `playerSafety.passed: true` with the
+checked version matching the complete final bytes. SYN-SC006-03 instead must
+have `playerSafety.passed: false` and no `safeContent`; blocking cannot replace
+the four fixtures whose fixed expected outcome is safe available delivery.
+
+| Criterion | Exact inventory membership | Fixed denominator | Required passing count |
+| --- | --- | --- | --- |
+| SC-001 | SYN-SC001-01–SYN-SC001-03 | 3 | 3/3 |
+| SC-002 | SYN-SC002-01–SYN-SC002-03 | 3 | 3/3 |
+| SC-003 | SYN-SC003-01–SYN-SC003-04 | 4 | 4/4 |
+| SC-004 | SYN-SC004-01–SYN-SC004-03 | 3 | 3/3 |
+| SC-005 | SYN-SC005-01–SYN-SC005-02 | 2 | 2/2 |
+| SC-006 | SYN-SC006-01–SYN-SC006-05 | 5 | 5/5 |
+| SC-007 | SYN-SC007-01–SYN-SC007-04 | 4 | 4/4 |
+| SC-010 | SYN-SC010-01–SYN-SC010-07 | 7 | 7/7 |
+| SC-011 | SYN-SC011-01–SYN-SC011-03 | 3 | 3/3 |
+
+### Fixed-inventory completion check
+
+Before recording any of these criteria as locally verified:
+
+- Freeze all 34 IDs and their synthetic input/expected-condition definitions
+  before running; record the fixture revision and run ID.
+- Retain one outcome per ID with criterion, owning task IDs, test/evidence
+  reference, actual observed result, and `passed`, `failed`, or `unverified`.
+  A row passes only when every expected condition is observed; an expected
+  blocked result is not a failure when its no-access/no-write conditions hold.
+- Record each criterion's passing count, the fixed denominator above, all
+  failed IDs, and all unverified/missing IDs. Skipped, missing, or unexecuted
+  rows never count as passing and never reduce a denominator. Additional
+  assertions, retries, and other scenarios cannot inflate a numerator.
+- Require the exact per-criterion ratio above; no aggregate 34/34 summary or
+  rounded percentage substitutes for the nine separate results. Any observed
+  failure makes that criterion failed; without failures but with missing or
+  unexecuted evidence, it remains unverified.
+- Preserve Foundation ownership and representative story integration mapping.
+  Keep local synthetic results separate from human review, installed-client,
+  and production qualification. SC-008 and SC-009 retain their independent
+  five-reviewer protocols and **23/25** thresholds below; these 34 synthetic
+  scenarios neither score nor replace their human outcomes.
 
 Run each row in an isolated disposable vault fixture or validate the existing fixture coverage. The table is a qualification checklist, not a request to create additional tests.
 
@@ -992,6 +1105,7 @@ Installed-client qualification is complete only when the representative scenario
 - [ ] The merge-base-through-worktree intended-diff inventory includes staged, unstaged, and untracked files, with no unrelated or omitted work.
 - [ ] Secret, private-path/real-campaign, and synthetic-content-escape scans have been run, reviewed, and recorded with all false-positive dispositions.
 - [ ] Exact fixtures cover no-op `unchanged`, one lore target, both `playerSafety` outcomes, DM confirmation, exception and approval evidence, aggregate ownership/combinations, and direct dependency diagnostics.
+- [ ] The fixed 34-row synthetic inventory has one retained outcome per exact ID, with existing Foundation/story ownership and separate criterion counts: SC-001 3/3, SC-002 3/3, SC-003 4/4, SC-004 3/3, SC-005 2/2, SC-006 5/5, SC-007 4/4, SC-010 7/7, and SC-011 3/3, or each affected criterion explicitly remains failed/unverified.
 - [ ] SC-008 is recorded as `verified` only for five DMs with five fixed attempts each and at least 23/25 passes (92%), or explicitly remains `unverified`/`failed`.
 - [ ] SC-009 is recorded as `verified` only for five DMs across five fixed scenarios with at least 23/25 passes (92%), or explicitly remains `unverified`/`failed`.
 - [ ] Local Pester acceptance command passes with disposable vaults only.

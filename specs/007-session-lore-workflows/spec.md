@@ -176,6 +176,12 @@ through the normal preview; only one explicit preparation-note create or edit
 may omit a separate approval when its complete effect is known to be
 preparation-only, page-local, and non-continuity-changing.
 
+Here, page-local describes the complete effect, not merely the number of
+files. The operation applicability below explains why the preparation write
+is the only in-scope write that can meet Constitution principle III's local,
+non-continuity-changing exemption; it is not a new restriction on unrelated
+local editing workflows.
+
 **Why this priority**: The workflow handles campaign history and continuity.
 Failing closed on setup gaps and enforcing exact preview and approval rules are
 prerequisites for using it safely.
@@ -336,6 +342,38 @@ preparation-note create or edit may omit a separate approval at apply.
   clarification or approval, the workflow MUST complete and clearly label safe
   unblocked deliverables while leaving blocked campaign changes unapplied.
 
+### Approval applicability within this feature
+
+A qualifying page-local edit creates or edits exactly one explicitly requested
+preparation note, within an existing authorized location, and changes only
+tentative preparation. Its complete replacement preserves existing confirmed
+history, lore, knowledge, user edits, and run adventure plans; it neither
+changes another note nor requires a folder, move, deletion, conversion, or
+reorganization. Non-continuity-changing means no outcome is established or
+reinterpreted, no world fact changes, and no character/group knowledge is
+granted, removed, or reclassified. A tentative reminder or possible event can
+qualify; converting even one preparation paragraph into confirmed play cannot.
+All boundaries and effects must be known under the exact preview.
+
+`session.prepare` is the only in-scope write operation with those semantics.
+`session.recap` establishes or changes the actual-play record,
+`knowledge.judgment` establishes or changes knowledge, and `lore.evolution`
+establishes or changes world state. They remain consequential even when
+explicitly requested and limited to one note, so each needs an exact preview
+and explicit approval in a later DM message. General spelling/formatting-only
+maintenance of a recap, lore, or knowledge page is not an operation exposed by
+this feature; it must not be routed through a fact-changing operation or used
+to broaden this exemption. Constitution III still governs such local edits
+outside these closed workflow operations and is not amended here.
+
+Read-only prepare/preview stages, draft-only results, and `player.delivery`
+make no campaign write, so they need no write approval; they are not additional
+approval-exempt writes. Player delivery still requires its independent final
+safety check. Broader, destructive, consequential, or uncertain proposals
+cannot use the preparation exemption. Relevant unresolved ambiguity first
+requires clarification; approval alone does not repair it. Every write still
+requires an exact preview and immediate freshness/containment revalidation.
+
 ### Key Entities
 
 - **Session Preparation**: Tentative material assembled for a future session,
@@ -358,6 +396,14 @@ preparation-note create or edit may omit a separate approval at apply.
 ## Success Criteria *(mandatory)*
 
 ### Measurable Outcomes
+
+For SC-001-SC-007 and SC-010-SC-011, the fixed synthetic inventory in
+[quickstart.md](quickstart.md#fixed-sc-acceptance-inventory-and-denominators)
+defines the scenario IDs, expected pass conditions, and existing test-task
+owners. The respective 100% thresholds are **3/3, 3/3, 4/4, 3/3, 2/2, 5/5,
+4/4, 7/7, and 3/3**. Missing, skipped, or unexecuted scenarios do not reduce
+these denominators or count as passing; extra scenarios cannot replace them.
+SC-008/SC-009 retain their separate human-review protocols and 23/25 thresholds.
 
 - **SC-001**: In 100% of representative preparation scenarios, evaluators can
   distinguish preparation, confirmed history, and established knowledge without
