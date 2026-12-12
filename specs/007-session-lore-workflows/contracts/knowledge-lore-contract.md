@@ -104,7 +104,7 @@ targets
 | `factId` | Stable explicitly established lore identity, not a guessed title. |
 | `priorState` | Exact summary of preserved existing context, supported by selected sources. |
 | `newState` | Non-empty established state, confirmed by `basis`; a future intent is invalid. |
-| `provenance` | `{ kind: "session", sessionIdentity, sessionPath }` or `{ kind: "none", reason }`; both are exact objects and the field is required. |
+| `provenance` | `{ kind: "session", sessionIdentity, sessionPath, sourceScope, selectionBasis }` or `{ kind: "none", reason }`; both are exact objects and the field is required. `sourceScope` identifies the actual-play event or outcome establishing the change, and `selectionBasis` explains the explicit relationship that makes this session applicable. |
 | `basis` | Non-empty explicit DM confirmation/reason. Its source identity must be one of the selected sources or direct DM direction recorded in the request. |
 | `sources` | Ordered exact `{ identity, path, role }`; roles are `existing-lore`, `session-record`, and `dm-facing-context`. |
 | `targets` | One or more `{ identity: "lore:<factId>", path }` records explicitly mapped to the evolving fact. |
@@ -304,9 +304,10 @@ does not create or record a knowledge judgment.
 
 1. Preserve prior lore in the proposed replacement; do not overwrite or
    compress it into only the new state.
-2. Add the established new state with the explicit single-session provenance
-   when applicable. Put event details in the session record and use the lore
-   entry as evolution, not as a duplicate recap.
+2. Add the established new state with the explicit single-session provenance,
+   including the actual-play `sourceScope` and the `selectionBasis` for choosing
+   that session, when applicable. Put event details in the session record and
+   use the lore entry as evolution, not as a duplicate recap.
 3. Use explicit `none` provenance only for a confirmed non-session evolution.
    Never fabricate, infer, or leave a placeholder for a session link.
 4. A future intent is tentative preparation, not evolution. A relevantly
