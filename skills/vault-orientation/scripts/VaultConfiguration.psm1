@@ -631,12 +631,6 @@ function Get-DmPreNoteContext {
     }
 
     $request = $Preflight.request
-    $pathComparer = if ([System.StringComparison]$Preflight.boundary.comparison -eq [System.StringComparison]::OrdinalIgnoreCase) {
-        [System.StringComparer]::OrdinalIgnoreCase
-    }
-    else {
-        [System.StringComparer]::Ordinal
-    }
     $registration = Get-DmOperation -Name ([string]$request.operation)
     if ($null -ne $registration -and $registration.requiresCampaignGroup -and
         ($null -eq $request.campaignGroup -or
@@ -648,6 +642,12 @@ function Get-DmPreNoteContext {
         return [pscustomobject][ordered]@{ passed = $false; result = $blocked; profile = $null; discovery = $null; dependencyVersions = @(); context = $null }
     }
 
+    $pathComparer = if ([System.StringComparison]$Preflight.boundary.comparison -eq [System.StringComparison]::OrdinalIgnoreCase) {
+        [System.StringComparer]::OrdinalIgnoreCase
+    }
+    else {
+        [System.StringComparer]::Ordinal
+    }
     $ownerRoot = Split-Path -Parent $PSScriptRoot
     $sharedReferencePath = Join-Path -Path $ownerRoot -ChildPath 'VAULT-REFERENCE.md'
     try { $sharedText = [System.IO.File]::ReadAllText($sharedReferencePath, [System.Text.Encoding]::UTF8) }
