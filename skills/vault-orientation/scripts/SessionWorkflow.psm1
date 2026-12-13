@@ -516,9 +516,18 @@ function Test-DmWorkflowKnowledgeJudgment {
         $valid = $false
     }
     if (-not (Test-DmWorkflowStringArray $subjects "$Label.subjects" $Errors 1)) { $valid = $false }
-    elseif ($scope -ceq 'individual' -and $subjects.Count -ne 1) {
-        Add-DmWorkflowValidationError $Errors "$Label individual scope requires exactly one subject."
-        $valid = $false
+    else {
+        if ($scope -ceq 'individual' -and $subjects.Count -ne 1) {
+            Add-DmWorkflowValidationError $Errors "$Label individual scope requires exactly one subject."
+            $valid = $false
+        }
+        $uniqueSubjects = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+        foreach ($subject in $subjects) {
+            if (-not $uniqueSubjects.Add($subject)) {
+                Add-DmWorkflowValidationError $Errors "$Label.subjects must be unique."
+                $valid = $false
+            }
+        }
     }
     if (-not (Test-DmWorkflowIdentity $content "$Label.content" $Errors)) { $valid = $false }
     $exceptions = (Get-DmWorkflowField $Value 'exceptions').value
@@ -663,6 +672,7 @@ function Test-DmWorkflowProposal {
             foreach ($outcome in $outcomes) { [void]$confirmedIds.Add([string](Get-DmWorkflowField $outcome 'outcomeId').value) }
         }
         $actualIds = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+        $actualIndex = 0
         foreach ($field in @('actualPlay', 'preparationClassifications', 'unusedPreparation', 'supersededPreparation', 'divergences')) {
             $items = (Get-DmWorkflowField $Value $field).value
             if (-not (Test-DmWorkflowArray $items)) {
@@ -697,10 +707,13 @@ function Test-DmWorkflowProposal {
                     -not (Test-DmWorkflowIdentity (Get-DmWorkflowField $item 'explanation').value "$label.divergences.explanation" $Errors)) { $valid = $false }
                 if ($field -ceq 'actualPlay') {
                     $outcomeId = (Get-DmWorkflowField $item 'outcomeId').value
-                    if ($outcomeId -isnot [string] -or -not $confirmedIds.Contains($outcomeId) -or -not $actualIds.Add($outcomeId)) {
-                        Add-DmWorkflowValidationError $Errors "$label.actualPlay must reference each confirmed outcome exactly once."
+                    if ($outcomeId -isnot [string] -or -not $confirmedIds.Contains($outcomeId) -or -not $actualIds.Add($outcomeId) -or
+                        -not (Test-DmWorkflowArray $outcomes) -or $actualIndex -ge $outcomes.Count -or
+                        $outcomeId -cne (Get-DmWorkflowField $outcomes[$actualIndex] 'outcomeId').value) {
+                        Add-DmWorkflowValidationError $Errors "$label.actualPlay must reference each confirmed outcome exactly once in request order."
                         $valid = $false
                     }
+                    $actualIndex++
                 }
                 if ($field -cin @('preparationClassifications', 'divergences')) {
                     $outcomeIds = (Get-DmWorkflowField $item 'outcomeIds').value
@@ -883,6 +896,7 @@ function Test-DmWorkflowOperationRequest {
                 $valid = $false
             }
             else {
+                $outcomeIds = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
                 foreach ($outcome in $outcomes) {
                     if (-not (Test-DmWorkflowExactRecord $outcome @('outcomeId', 'summary', 'confirmation') `
                             @('outcomeId', 'summary', 'confirmation') "$Operation outcome" $Errors) -or
@@ -890,6 +904,13 @@ function Test-DmWorkflowOperationRequest {
                         -not (Test-DmWorkflowIdentity (Get-DmWorkflowField $outcome 'summary').value "$Operation outcome summary" $Errors) -or
                         -not (Test-DmWorkflowConfirmation (Get-DmWorkflowField $outcome 'confirmation').value "$Operation confirmation" $Errors)) {
                         $valid = $false
+                    }
+                    else {
+                        $outcomeId = (Get-DmWorkflowField $outcome 'outcomeId').value
+                        if (-not $outcomeIds.Add($outcomeId)) {
+                            Add-DmWorkflowValidationError $Errors "$Operation outcomeId values must be unique."
+                            $valid = $false
+                        }
                     }
                 }
             }
@@ -1105,6 +1126,7 @@ function Test-DmWorkflowRequest {
         [Parameter(Mandatory)][ValidateSet('prepare', 'preview', 'apply')][string]$Action,
         [Parameter(Mandatory)][AllowNull()][AllowEmptyString()]$Request
     )
+    $Action = $Action.ToLowerInvariant()
     $errors = [System.Collections.Generic.List[string]]::new()
     $finish = {
         param([bool]$Valid)
