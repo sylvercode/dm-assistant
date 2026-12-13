@@ -60,7 +60,7 @@ adaptation.
 
 ### Shared implementation
 
-- [ ] T009 Define closed preparation, audience, source-role, target-role, content-mode, operation, and state domain values in `skills\vault-orientation\scripts\SessionWorkflow.psm1`
+- [X] T009 Define closed preparation, audience, source-role, target-role, content-mode, operation, and state domain values in `skills\vault-orientation\scripts\SessionWorkflow.psm1`
 - [ ] T010 Implement the exact closed `WorkflowRequest`, `callerPreflight`, `campaignGroup`, deliverable-envelope, operation-request allowlists, and owner-specific aggregate combinations in `skills\vault-orientation\scripts\SessionWorkflow.psm1`
 - [ ] T011 Implement exact closed `WorkflowResult`, deliverable-result, `operationResults`, blocked-item, conflict, and player-safety result schemas in `skills\vault-orientation\scripts\SessionWorkflow.psm1`
 - [ ] T012 Implement ordered unique acyclic deliverable dependency validation without approval, version, provenance, target, or state inheritance in `skills\vault-orientation\scripts\SessionWorkflow.psm1`

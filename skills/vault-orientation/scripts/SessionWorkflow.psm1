@@ -22,6 +22,24 @@ $script:DmWorkflowOperationIds = @(
     'lore.evolution',
     'player.delivery'
 )
+$script:DmWorkflowPreparationSectionRoles = @('context', 'possible-event', 'reminder', 'possible-discovery', 'unused-preparation')
+$script:DmWorkflowPreparationStates = @('draft', 'ready-for-use', 'archived')
+$script:DmWorkflowPreparationItemStates = @('tentative', 'used', 'unused', 'superseded')
+$script:DmWorkflowPreparationAudiences = @('dm', 'player-facing')
+$script:DmWorkflowPlayerKinds = @('handout', 'read-aloud')
+$script:DmWorkflowSourceRoles = @{
+    'session.prepare' = @('adventure', 'lore', 'rule', 'group-knowledge', 'character-knowledge', 'existing-preparation', 'session-record')
+    'session.recap' = @('session-preparation', 'session-record', 'adventure-plan', 'outcome-reference')
+    'knowledge.judgment' = @('character-knowledge', 'group-knowledge', 'dm-facing-truth')
+    'lore.evolution' = @('existing-lore', 'session-record', 'dm-facing-context')
+}
+$script:DmWorkflowTargetIdentityPatterns = @{
+    'session.prepare' = '\Apreparation-note\z'
+    'session.recap' = '\Asession-record\z'
+    'knowledge.judgment' = '\A(character|group):[^:\x00-\x1f]+\z'
+    'lore.evolution' = '\Alore:[^:\x00-\x1f]+\z'
+}
+$script:DmWorkflowContentModes = @('preparation-only', 'actual-play', 'established-lore', 'knowledge-judgment', 'player-facing', 'proposal')
 $script:DmWorkflowStatuses = @('available', 'applied', 'unchanged', 'blocked', 'failed', 'not-attempted')
 $script:DmWorkflowTargetStates = @('applied', 'unchanged', 'failed', 'remaining')
 $script:DmWorkflowAggregateStatuses = @('complete', 'partially completed', 'blocked')
@@ -204,6 +222,25 @@ function Test-DmWorkflowIdentity {
     $true
 }
 
+function Test-DmWorkflowContent {
+    <#
+    .SYNOPSIS
+    Validates non-empty text while allowing normal multiline Markdown.
+    .PARAMETER Value
+    Content to validate.
+    .PARAMETER Label
+    Diagnostic label for the content.
+    .PARAMETER Errors
+    Ordered collection receiving validation diagnostics.
+    #>
+    param([AllowNull()]$Value, [string]$Label, [AllowEmptyCollection()][System.Collections.Generic.List[string]]$Errors)
+    if ($Value -isnot [string] -or [string]::IsNullOrWhiteSpace($Value) -or $Value -cmatch '[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]') {
+        Add-DmWorkflowValidationError -Errors $Errors -Message "$Label must be non-empty text without unsupported control characters."
+        return $false
+    }
+    $true
+}
+
 function Test-DmWorkflowSourceRecords {
     <#
     .SYNOPSIS
@@ -361,8 +398,8 @@ function Test-DmWorkflowPreparationContent {
                 continue
             }
             if (-not (Test-DmWorkflowIdentity (Get-DmWorkflowField $section 'heading').value "$Label section heading" $Errors) -or
-                (Get-DmWorkflowField $section 'role').value -cnotin @('context', 'possible-event', 'reminder', 'possible-discovery', 'unused-preparation') -or
-                -not (Test-DmWorkflowIdentity (Get-DmWorkflowField $section 'text').value "$Label section text" $Errors)) {
+                (Get-DmWorkflowField $section 'role').value -cnotin $script:DmWorkflowPreparationSectionRoles -or
+                -not (Test-DmWorkflowContent (Get-DmWorkflowField $section 'text').value "$Label section text" $Errors)) {
                 Add-DmWorkflowValidationError $Errors "$Label contains an invalid section."
                 $valid = $false
             }
@@ -379,6 +416,9 @@ function Test-DmWorkflowPreparationContent {
                 $valid = $false
                 continue
             }
+            if (-not (Test-DmWorkflowIdentity (Get-DmWorkflowField $entry 'subjectId').value "$Label subjectId" $Errors)) {
+                $valid = $false
+            }
             foreach ($field in @('knownFacts', 'exceptions')) {
                 $items = (Get-DmWorkflowField $entry $field).value
                 if (-not (Test-DmWorkflowArray $items) -or @($items | Where-Object { -not (Test-DmWorkflowText $_) }).Count -gt 0) {
@@ -391,7 +431,7 @@ function Test-DmWorkflowPreparationContent {
     $boundary = (Get-DmWorkflowField $Value 'playerBoundary').value
     if ($null -ne $boundary) {
         if (-not (Test-DmWorkflowExactRecord $boundary @('kind', 'boundaryIdentity') @('kind', 'boundaryIdentity') "$Label.playerBoundary" $Errors) -or
-            (Get-DmWorkflowField $boundary 'kind').value -cnotin @('handout', 'read-aloud') -or
+            (Get-DmWorkflowField $boundary 'kind').value -cnotin $script:DmWorkflowPlayerKinds -or
             -not (Test-DmWorkflowIdentity (Get-DmWorkflowField $boundary 'boundaryIdentity').value "$Label boundary identity" $Errors)) {
             Add-DmWorkflowValidationError $Errors "$Label.playerBoundary is invalid."
             $valid = $false
@@ -564,12 +604,11 @@ function Test-DmWorkflowPlayerDeliveryRequest {
     $basisField = Get-DmWorkflowField $Value 'knowledgeBasis'
     if ($basisField.present) {
         $basis = $basisField.value
-        if (-not (Test-DmWorkflowArray $basis)) {
-            Add-DmWorkflowValidationError $Errors "$Label.knowledgeBasis must be an ordered array."
+        if (-not (Test-DmWorkflowArray $basis) -or $basis.Count -eq 0) {
+            Add-DmWorkflowValidationError $Errors "$Label.knowledgeBasis must be a non-empty ordered array when provided."
             $valid = $false
         }
         else {
-            $subjects = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
             foreach ($entry in $basis) {
                 if (-not (Test-DmWorkflowExactRecord $entry @('subjectId', 'contentIdentity', 'status') `
                         @('subjectId', 'contentIdentity', 'status') "$Label knowledge basis" $Errors)) {
@@ -579,13 +618,200 @@ function Test-DmWorkflowPlayerDeliveryRequest {
                 $subject = (Get-DmWorkflowField $entry 'subjectId').value
                 if (-not (Test-DmWorkflowIdentity $subject "$Label knowledge subject" $Errors) -or
                     -not (Test-DmWorkflowIdentity (Get-DmWorkflowField $entry 'contentIdentity').value "$Label knowledge identity" $Errors) -or
-                    (Get-DmWorkflowField $entry 'status').value -cnotin @('known', 'rumor', 'mistaken-belief') -or
-                    -not $subjects.Add([string]$subject)) {
-                    Add-DmWorkflowValidationError $Errors "$Label knowledge basis contains an invalid or duplicate subject."
+                    (Get-DmWorkflowField $entry 'status').value -cnotin @('known', 'rumor', 'mistaken-belief')) {
+                    Add-DmWorkflowValidationError $Errors "$Label knowledge basis contains an invalid entry."
                     $valid = $false
                 }
             }
         }
+    }
+    $valid
+}
+
+function Test-DmWorkflowProposal {
+    <#
+    .SYNOPSIS
+    Validates the closed proposal fields for a non-preparation operation.
+    .PARAMETER Value
+    Proposed content to validate.
+    .PARAMETER Operation
+    Fixed operation identifier.
+    .PARAMETER Request
+    Original operation request supplying the expected targets.
+    .PARAMETER Errors
+    Ordered collection receiving validation diagnostics.
+    #>
+    param(
+        [AllowNull()]$Value,
+        [Parameter(Mandatory)][string]$Operation,
+        [AllowNull()]$Request,
+        [Parameter(Mandatory)][AllowEmptyCollection()][System.Collections.Generic.List[string]]$Errors
+    )
+    $label = "$Operation proposedContent"
+    $fields = switch -CaseSensitive ($Operation) {
+        'session.recap' { @('title', 'actualPlay', 'preparationClassifications', 'unusedPreparation', 'supersededPreparation', 'divergences') }
+        'knowledge.judgment' { @('kind', 'judgment', 'targetUpdates') }
+        'lore.evolution' { @('kind', 'factId', 'preservedPriorContext', 'newState', 'provenance', 'targetUpdates') }
+    }
+    if (-not (Test-DmWorkflowExactRecord $Value $fields $fields $label $Errors)) { return $false }
+    $valid = $true
+    if ($Operation -ceq 'session.recap') {
+        if (-not (Test-DmWorkflowIdentity (Get-DmWorkflowField $Value 'title').value "$label.title" $Errors)) { $valid = $false }
+        $confirmedIds = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+        $outcomes = (Get-DmWorkflowField $Request 'confirmedOutcomes').value
+        if (Test-DmWorkflowArray $outcomes) {
+            foreach ($outcome in $outcomes) { [void]$confirmedIds.Add([string](Get-DmWorkflowField $outcome 'outcomeId').value) }
+        }
+        $actualIds = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+        foreach ($field in @('actualPlay', 'preparationClassifications', 'unusedPreparation', 'supersededPreparation', 'divergences')) {
+            $items = (Get-DmWorkflowField $Value $field).value
+            if (-not (Test-DmWorkflowArray $items)) {
+                Add-DmWorkflowValidationError $Errors "$label.$field must be an ordered array."
+                $valid = $false
+                continue
+            }
+            foreach ($item in $items) {
+                $allowed = switch ($field) {
+                    'actualPlay' { @('outcomeId', 'text') }
+                    'preparationClassifications' { @('preparationItemId', 'status', 'outcomeIds') }
+                    'divergences' { @('preparationItemId', 'outcomeIds', 'explanation') }
+                    default { @('preparationItemId', 'text', 'status') }
+                }
+                $required = if ($field -ceq 'divergences') { @('preparationItemId', 'outcomeIds') } else { $allowed }
+                if (-not (Test-DmWorkflowExactRecord $item $allowed $required "$label.$field item" $Errors)) {
+                    $valid = $false
+                    continue
+                }
+                foreach ($name in $required) {
+                    if ($name -ceq 'outcomeIds') {
+                        if (-not (Test-DmWorkflowStringArray (Get-DmWorkflowField $item $name).value "$label.$field.$name" $Errors)) { $valid = $false }
+                    }
+                    elseif ($name -ceq 'text') {
+                        if (-not (Test-DmWorkflowContent (Get-DmWorkflowField $item $name).value "$label.$field.$name" $Errors)) { $valid = $false }
+                    }
+                    elseif (-not (Test-DmWorkflowIdentity (Get-DmWorkflowField $item $name).value "$label.$field.$name" $Errors)) {
+                        $valid = $false
+                    }
+                }
+                if ((Get-DmWorkflowField $item 'explanation').present -and
+                    -not (Test-DmWorkflowIdentity (Get-DmWorkflowField $item 'explanation').value "$label.divergences.explanation" $Errors)) { $valid = $false }
+                if ($field -ceq 'actualPlay') {
+                    $outcomeId = (Get-DmWorkflowField $item 'outcomeId').value
+                    if ($outcomeId -isnot [string] -or -not $confirmedIds.Contains($outcomeId) -or -not $actualIds.Add($outcomeId)) {
+                        Add-DmWorkflowValidationError $Errors "$label.actualPlay must reference each confirmed outcome exactly once."
+                        $valid = $false
+                    }
+                }
+                if ($field -cin @('preparationClassifications', 'divergences')) {
+                    $outcomeIds = (Get-DmWorkflowField $item 'outcomeIds').value
+                    if (Test-DmWorkflowArray $outcomeIds) {
+                        foreach ($outcomeId in $outcomeIds) {
+                            if ($outcomeId -isnot [string] -or -not $confirmedIds.Contains($outcomeId)) {
+                                Add-DmWorkflowValidationError $Errors "$label.$field must reference confirmed outcomes."
+                                $valid = $false
+                            }
+                        }
+                    }
+                }
+                if ($field -ceq 'preparationClassifications') {
+                    $status = (Get-DmWorkflowField $item 'status').value
+                    $outcomeIds = (Get-DmWorkflowField $item 'outcomeIds').value
+                    if ($status -cnotin @('used', 'unused', 'superseded') -or
+                        ((Test-DmWorkflowArray $outcomeIds) -and (($status -ceq 'used' -and $outcomeIds.Count -eq 0) -or
+                            ($status -cin @('unused', 'superseded') -and $outcomeIds.Count -ne 0)))) {
+                        Add-DmWorkflowValidationError $Errors "$label classification status and outcomes do not match."
+                        $valid = $false
+                    }
+                }
+                if (($field -ceq 'unusedPreparation' -and (Get-DmWorkflowField $item 'status').value -cne 'unused') -or
+                    ($field -ceq 'supersededPreparation' -and (Get-DmWorkflowField $item 'status').value -cne 'superseded')) {
+                    Add-DmWorkflowValidationError $Errors "$label preparation status does not match its collection."
+                    $valid = $false
+                }
+            }
+        }
+        if ($actualIds.Count -ne $confirmedIds.Count) {
+            Add-DmWorkflowValidationError $Errors "$label.actualPlay must reference each confirmed outcome exactly once."
+            $valid = $false
+        }
+        return $valid
+    }
+
+    $expectedKind = if ($Operation -ceq 'knowledge.judgment') { 'knowledge-judgment' } else { 'lore-evolution' }
+    if ((Get-DmWorkflowField $Value 'kind').value -cne $expectedKind) {
+        Add-DmWorkflowValidationError $Errors "$label.kind does not match its operation."
+        $valid = $false
+    }
+    if ($Operation -ceq 'knowledge.judgment') {
+        $judgment = (Get-DmWorkflowField $Value 'judgment').value
+        $original = (Get-DmWorkflowField $Request 'judgment').value
+        $judgmentValid = Test-DmWorkflowKnowledgeJudgment $judgment "$label.judgment" $Errors
+        if (-not $judgmentValid) { $valid = $false }
+        if ($judgmentValid -and (Test-DmWorkflowObject $original) -and
+            (ConvertTo-DmJcsJson $judgment) -cne (ConvertTo-DmJcsJson $original)) {
+            Add-DmWorkflowValidationError $Errors "$label.judgment must match the request."
+            $valid = $false
+        }
+    }
+    else {
+        foreach ($name in @('factId', 'preservedPriorContext', 'newState')) {
+            if (-not (Test-DmWorkflowIdentity (Get-DmWorkflowField $Value $name).value "$label.$name" $Errors)) { $valid = $false }
+        }
+        $evolution = (Get-DmWorkflowField $Request 'evolution').value
+        foreach ($pair in @(
+                @('factId', 'factId'),
+                @('newState', 'newState')
+            )) {
+            if ((Get-DmWorkflowField $Value $pair[0]).value -cne (Get-DmWorkflowField $evolution $pair[1]).value) {
+                Add-DmWorkflowValidationError $Errors "$label.$($pair[0]) must match the request."
+                $valid = $false
+            }
+        }
+        $provenance = (Get-DmWorkflowField $Value 'provenance').value
+        $original = (Get-DmWorkflowField $evolution 'provenance').value
+        $provenanceFields = if ((Get-DmWorkflowField $original 'kind').value -ceq 'none') {
+            @('kind', 'reason')
+        }
+        else {
+            @('kind', 'sessionIdentity', 'sessionPath', 'sourceScope', 'selectionBasis')
+        }
+        if (-not (Test-DmWorkflowExactRecord $provenance $provenanceFields $provenanceFields "$label.provenance" $Errors)) {
+            $valid = $false
+        }
+        else {
+            foreach ($name in $provenanceFields) {
+                if ((Get-DmWorkflowField $provenance $name).value -isnot [string] -or
+                    (Get-DmWorkflowField $provenance $name).value -cne (Get-DmWorkflowField $original $name).value) {
+                    Add-DmWorkflowValidationError $Errors "$label.provenance must match the request."
+                    $valid = $false
+                    break
+                }
+            }
+        }
+    }
+    $updates = (Get-DmWorkflowField $Value 'targetUpdates').value
+    $targets = (Get-DmWorkflowField $Request 'targets').value
+    if (-not (Test-DmWorkflowArray $updates) -or -not (Test-DmWorkflowArray $targets) -or $updates.Count -ne $targets.Count) {
+        Add-DmWorkflowValidationError $Errors "$label.targetUpdates must match the requested targets."
+        return $false
+    }
+    $targetIds = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+    foreach ($target in $targets) { [void]$targetIds.Add([string](Get-DmWorkflowField $target 'identity').value) }
+    foreach ($update in $updates) {
+        $updateFields = if ($Operation -ceq 'knowledge.judgment') { @('targetIdentity', 'content', 'includedExceptionIds') } else { @('targetIdentity', 'content') }
+        if (-not (Test-DmWorkflowExactRecord $update $updateFields $updateFields "$label.targetUpdates item" $Errors)) {
+            $valid = $false
+            continue
+        }
+        $targetId = (Get-DmWorkflowField $update 'targetIdentity').value
+        if (-not (Test-DmWorkflowIdentity $targetId "$label.targetIdentity" $Errors)) { $valid = $false }
+        elseif (-not $targetIds.Remove([string]$targetId)) {
+            Add-DmWorkflowValidationError $Errors "$label.targetUpdates must contain each requested target exactly once."
+            $valid = $false
+        }
+        if (-not (Test-DmWorkflowContent (Get-DmWorkflowField $update 'content').value "$label.content" $Errors)) { $valid = $false }
+        if ($Operation -ceq 'knowledge.judgment' -and
+            -not (Test-DmWorkflowStringArray (Get-DmWorkflowField $update 'includedExceptionIds').value "$label.includedExceptionIds" $Errors)) { $valid = $false }
     }
     $valid
 }
@@ -618,15 +844,15 @@ function Test-DmWorkflowOperationRequest {
     switch -CaseSensitive ($Operation) {
         'session.prepare' {
             if (-not (Test-DmWorkflowSessionRecord (Get-DmWorkflowField $Value 'session').value "$Operation session" $Errors)) { $valid = $false }
-            if (-not (Test-DmWorkflowSourceRecords $sources @('adventure', 'lore', 'rule', 'group-knowledge', 'character-knowledge', 'existing-preparation', 'session-record') "$Operation sources" $Errors)) { $valid = $false }
+            if (-not (Test-DmWorkflowSourceRecords $sources $script:DmWorkflowSourceRoles[$Operation] "$Operation sources" $Errors)) { $valid = $false }
             if (-not (Test-DmWorkflowTargetRecords $targets "$Operation targets" $Errors 0 1)) { $valid = $false }
             foreach ($target in @($targets)) {
-                if ((Get-DmWorkflowField $target 'identity').value -cne 'preparation-note') {
+                if ((Get-DmWorkflowField $target 'identity').value -cnotmatch $script:DmWorkflowTargetIdentityPatterns[$Operation]) {
                     Add-DmWorkflowValidationError $Errors 'session.prepare target identity must be preparation-note.'
                     $valid = $false
                 }
             }
-            if ((Get-DmWorkflowField $Value 'audience').value -cnotin @('dm', 'player-facing')) {
+            if ((Get-DmWorkflowField $Value 'audience').value -cnotin $script:DmWorkflowPreparationAudiences) {
                 Add-DmWorkflowValidationError $Errors 'session.prepare audience must be dm or player-facing.'
                 $valid = $false
             }
@@ -645,9 +871,9 @@ function Test-DmWorkflowOperationRequest {
         }
         'session.recap' {
             if (-not (Test-DmWorkflowSessionRecord (Get-DmWorkflowField $Value 'session').value "$Operation session" $Errors)) { $valid = $false }
-            if (-not (Test-DmWorkflowSourceRecords $sources @('session-preparation', 'session-record', 'adventure-plan', 'outcome-reference') "$Operation sources" $Errors)) { $valid = $false }
+            if (-not (Test-DmWorkflowSourceRecords $sources $script:DmWorkflowSourceRoles[$Operation] "$Operation sources" $Errors)) { $valid = $false }
             if (-not (Test-DmWorkflowTargetRecords $targets "$Operation targets" $Errors 1 1)) { $valid = $false }
-            elseif ((Get-DmWorkflowField $targets[0] 'identity').value -cne 'session-record') {
+            elseif ((Get-DmWorkflowField $targets[0] 'identity').value -cnotmatch $script:DmWorkflowTargetIdentityPatterns[$Operation]) {
                 Add-DmWorkflowValidationError $Errors 'session.recap target identity must be session-record.'
                 $valid = $false
             }
@@ -677,7 +903,7 @@ function Test-DmWorkflowOperationRequest {
                     if (-not (Test-DmWorkflowExactRecord $entry @('preparationItemId', 'status') `
                             @('preparationItemId', 'status') "$Operation preparation disposition" $Errors) -or
                         -not (Test-DmWorkflowIdentity (Get-DmWorkflowField $entry 'preparationItemId').value "$Operation preparationItemId" $Errors) -or
-                        (Get-DmWorkflowField $entry 'status').value -cnotin @('used', 'unused', 'superseded')) {
+                        (Get-DmWorkflowField $entry 'status').value -cnotin $script:DmWorkflowPreparationItemStates[1..3]) {
                         Add-DmWorkflowValidationError $Errors 'session.recap preparation disposition is invalid.'
                         $valid = $false
                     }
@@ -686,12 +912,12 @@ function Test-DmWorkflowOperationRequest {
         }
         'knowledge.judgment' {
             if (-not (Test-DmWorkflowKnowledgeJudgment (Get-DmWorkflowField $Value 'judgment').value "$Operation judgment" $Errors)) { $valid = $false }
-            if (-not (Test-DmWorkflowSourceRecords $sources @('character-knowledge', 'group-knowledge', 'dm-facing-truth') "$Operation sources" $Errors)) { $valid = $false }
+            if (-not (Test-DmWorkflowSourceRecords $sources $script:DmWorkflowSourceRoles[$Operation] "$Operation sources" $Errors)) { $valid = $false }
             if (-not (Test-DmWorkflowTargetRecords $targets "$Operation targets" $Errors 1 64)) { $valid = $false }
             else {
                 foreach ($target in $targets) {
                     $identity = (Get-DmWorkflowField $target 'identity').value
-                    if ($identity -isnot [string] -or $identity -cnotmatch '\A(character|group):[^:\x00-\x1f]+\z') {
+                    if ($identity -isnot [string] -or $identity -cnotmatch $script:DmWorkflowTargetIdentityPatterns[$Operation]) {
                         Add-DmWorkflowValidationError $Errors 'knowledge.judgment targets must use explicit character:<id> or group:<id> identities.'
                         $valid = $false
                     }
@@ -709,7 +935,7 @@ function Test-DmWorkflowOperationRequest {
                 foreach ($field in @('factId', 'priorState', 'newState')) {
                     if (-not (Test-DmWorkflowIdentity (Get-DmWorkflowField $evolution $field).value "$Operation evolution.$field" $Errors)) { $valid = $false }
                 }
-                if ($factId -is [string] -and $targets.Count -eq 1 -and
+                if ($factId -is [string] -and (Test-DmWorkflowArray $targets) -and $targets.Count -eq 1 -and
                     (Get-DmWorkflowField $targets[0] 'identity').value -cne "lore:$factId") {
                     Add-DmWorkflowValidationError $Errors 'lore.evolution target identity must exactly match lore:<factId>.'
                     $valid = $false
@@ -734,10 +960,10 @@ function Test-DmWorkflowOperationRequest {
                 }
                 if (-not (Test-DmWorkflowConfirmation (Get-DmWorkflowField $evolution 'basis').value "$Operation basis" $Errors)) { $valid = $false }
             }
-            if (-not (Test-DmWorkflowSourceRecords $sources @('existing-lore', 'session-record', 'dm-facing-context') "$Operation sources" $Errors)) { $valid = $false }
+            if (-not (Test-DmWorkflowSourceRecords $sources $script:DmWorkflowSourceRoles[$Operation] "$Operation sources" $Errors)) { $valid = $false }
             if (-not (Test-DmWorkflowTargetRecords $targets "$Operation targets" $Errors 1 1)) { $valid = $false }
-            if ($targets.Count -eq 1 -and ((Get-DmWorkflowField $targets[0] 'identity').value -isnot [string] -or
-                    (Get-DmWorkflowField $targets[0] 'identity').value -cnotmatch '\Alore:[^:\x00-\x1f]+\z')) {
+            if ((Test-DmWorkflowArray $targets) -and $targets.Count -eq 1 -and ((Get-DmWorkflowField $targets[0] 'identity').value -isnot [string] -or
+                    (Get-DmWorkflowField $targets[0] 'identity').value -cnotmatch $script:DmWorkflowTargetIdentityPatterns[$Operation])) {
                 Add-DmWorkflowValidationError $Errors 'lore.evolution requires exactly one lore:<factId> target.'
                 $valid = $false
             }
@@ -770,12 +996,13 @@ function Test-DmWorkflowStageFields {
         'session.recap' { @{ base = @('session', 'sources', 'targets', 'confirmedOutcomes', 'preparationDisposition'); proposal = 'recap' } }
         'knowledge.judgment' { @{ base = @('judgment', 'sources', 'targets'); proposal = 'knowledge' } }
         'lore.evolution' { @{ base = @('evolution', 'sources', 'targets'); proposal = 'lore' } }
-        'player.delivery' { @{ base = @('audience', 'intendedBoundary', 'sourceRefs', 'knowledgeBasis'); proposal = $null } }
+        'player.delivery' { @{ base = @('audience', 'intendedBoundary', 'sourceRefs'); proposal = $null } }
         default { return $false }
     }
     $allowed = [System.Collections.Generic.List[string]]::new()
     $required = [System.Collections.Generic.List[string]]::new()
     foreach ($field in $fieldSpec.base) { $allowed.Add($field); $required.Add($field) }
+    if ($Operation -ceq 'player.delivery') { $allowed.Add('knowledgeBasis') }
     if ($fieldSpec.proposal -and $Action -in @('preview', 'apply')) {
         foreach ($field in @('preparationId', 'proposedContent')) { $allowed.Add($field); $required.Add($field) }
     }
@@ -786,8 +1013,13 @@ function Test-DmWorkflowStageFields {
     $valid = Test-DmWorkflowExactRecord -Value $Request -Allowed $allowed.ToArray() -Required $required.ToArray() `
         -Label "$Operation request" -Errors $Errors
     if (-not $valid) { return $false }
-    if (-not (Test-DmWorkflowOperationRequest -Value $Request -Operation $Operation -Action $Action -Errors $Errors)) {
-        $valid = $false
+    if (-not (Test-DmWorkflowOperationRequest -Value $Request -Operation $Operation -Action $Action -Errors $Errors)) { return $false }
+    if ($Operation -ceq 'session.prepare' -and $Action -cin @('preview', 'apply')) {
+        $targets = (Get-DmWorkflowField $Request 'targets').value
+        if ((Test-DmWorkflowArray $targets) -and $targets.Count -ne 1) {
+            Add-DmWorkflowValidationError $Errors 'session.prepare preview and apply require exactly one target.'
+            $valid = $false
+        }
     }
 
     if ($fieldSpec.proposal -and $Action -in @('preview', 'apply')) {
@@ -800,21 +1032,21 @@ function Test-DmWorkflowStageFields {
         if ($fieldSpec.proposal -ceq 'preparation') {
             if (-not (Test-DmWorkflowPreparationContent $proposed "$Operation proposedContent" $Errors)) { $valid = $false }
         }
-        elseif (-not (Test-DmWorkflowObject $proposed)) {
-            Add-DmWorkflowValidationError $Errors "$Operation proposedContent must be an object."
-            $valid = $false
-        }
+        elseif (-not (Test-DmWorkflowProposal -Value $proposed -Operation $Operation -Request $Request -Errors $Errors)) { $valid = $false }
     }
     if ($Action -ceq 'apply' -and $fieldSpec.proposal) {
         $previewId = (Get-DmWorkflowField $Request 'previewId').value
-        $approvedId = (Get-DmWorkflowField $Request 'approvedPreviewId').value
-        $approval = (Get-DmWorkflowField $Request 'approvalEvidence').value
-        $declinedId = (Get-DmWorkflowField $Request 'declinedReviewId').value
+        $approvedField = Get-DmWorkflowField $Request 'approvedPreviewId'
+        $approvalField = Get-DmWorkflowField $Request 'approvalEvidence'
+        $declinedField = Get-DmWorkflowField $Request 'declinedReviewId'
+        $approvedId = $approvedField.value
+        $approval = $approvalField.value
+        $declinedId = $declinedField.value
         if ($previewId -isnot [string] -or $previewId -cnotmatch $script:DmWorkflowHashPattern) {
             Add-DmWorkflowValidationError $Errors "$Operation previewId must be a sha256 identifier."
             $valid = $false
         }
-        if ($null -ne $approvedId) {
+        if ($approvedField.present) {
             if ($approvedId -isnot [string] -or $approvedId -cne $previewId -or
                 -not (Test-DmWorkflowExactRecord $approval @('actor', 'approvedAt') @('actor', 'approvedAt') "$Operation approvalEvidence" $Errors)) {
                 Add-DmWorkflowValidationError $Errors "$Operation approval must match its exact preview."
@@ -826,28 +1058,29 @@ function Test-DmWorkflowStageFields {
                 $parsed = [datetimeoffset]::MinValue
                 if (-not (Test-DmWorkflowIdentity $actor "$Operation approval actor" $Errors) -or
                     $approvedAt -isnot [string] -or
-                    -not [datetimeoffset]::TryParseExact($approvedAt, "yyyy-MM-dd'T'HH:mm:ss'Z'", [Globalization.CultureInfo]::InvariantCulture,
+                    $approvedAt -cnotmatch '\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z\z' -or
+                    -not [datetimeoffset]::TryParse($approvedAt, [Globalization.CultureInfo]::InvariantCulture,
                         [Globalization.DateTimeStyles]::AssumeUniversal, [ref]$parsed)) {
                     Add-DmWorkflowValidationError $Errors "$Operation approvalEvidence must identify a DM and a UTC approval time."
                     $valid = $false
                 }
             }
         }
-        elseif ($null -ne $approval) {
+        elseif ($approvalField.present) {
             Add-DmWorkflowValidationError $Errors "$Operation approvalEvidence requires approvedPreviewId."
             $valid = $false
         }
-        if ($null -ne $declinedId) {
-            if ($declinedId -isnot [string] -or $declinedId -cne $previewId -or $null -ne $approvedId) {
+        if ($declinedField.present) {
+            if ($declinedId -isnot [string] -or $declinedId -cne $previewId -or $approvedField.present -or $approvalField.present) {
                 Add-DmWorkflowValidationError $Errors "$Operation declinedReviewId must be the sole review decision for previewId."
                 $valid = $false
             }
         }
-        if ($Operation -cne 'session.prepare' -and $null -eq $approvedId -and $null -eq $declinedId) {
+        if ($Operation -cne 'session.prepare' -and -not $approvedField.present -and -not $declinedField.present) {
             Add-DmWorkflowValidationError $Errors "$Operation requires explicit approval or an exact declinedReviewId."
             $valid = $false
         }
-        if ($null -ne $approvedId -and $null -ne $declinedId) {
+        if ($approvedField.present -and $declinedField.present) {
             Add-DmWorkflowValidationError $Errors "$Operation approval and declinedReviewId are mutually exclusive."
             $valid = $false
         }
@@ -970,7 +1203,7 @@ function Test-DmWorkflowRequest {
             'player.delivery' { $kind }
         }
         if ($operation -ceq 'player.delivery') {
-            if ($kind -cnotin @('handout', 'read-aloud') -or $writes -cne $false) {
+            if ($kind -cnotin $script:DmWorkflowPlayerKinds -or $writes -cne $false) {
                 Add-DmWorkflowValidationError $errors 'player.delivery requires kind handout/read-aloud and requiresCampaignWrite false.'
             }
         }

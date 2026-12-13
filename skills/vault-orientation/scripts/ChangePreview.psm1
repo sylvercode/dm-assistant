@@ -312,7 +312,8 @@ function Get-DmChangeClassification {
     #>
     param([Parameter(Mandatory)]$Registration, [Parameter(Mandatory)][int]$TargetCount)
     $pageLocalCreate = $Registration.changeKind -ceq 'create' -and [bool]$Registration.pageLocalSafe -and $TargetCount -eq 1
-    $requiresApproval = -not $pageLocalCreate -and ($Registration.factChanging -or $Registration.changeKind -cne 'edit' -or $TargetCount -gt 1)
+    $requiresApproval = $Registration.name -ceq 'session.prepare' -or
+        (-not $pageLocalCreate -and ($Registration.factChanging -or $Registration.changeKind -cne 'edit' -or $TargetCount -gt 1))
     [pscustomobject][ordered]@{
         requiresApproval = [bool]$requiresApproval
         proposedOperation = switch ([string]$Registration.changeKind) {
@@ -441,6 +442,12 @@ function Get-DmChangePlan {
     $targets = [string[]]$request.targets
     $operation = [string]$request.operation
     $workflowUpsert = $operation -cin @('session.prepare', 'session.recap', 'knowledge.judgment', 'lore.evolution')
+    if ($workflowUpsert) {
+        $result = New-DmChangeEntryResult -Operation $operation -State Blocked -Code 'OPERATION_FAILED' -Targets $targets -UnchangedTargets $targets `
+            -RemainingWork @('Complete the session workflow orchestration and approval safeguards before retrying.') `
+            -Message 'The session workflow write path is not yet implemented.'
+        return [pscustomobject][ordered]@{ ok = $false; code = 'OPERATION_FAILED'; result = $result; plan = @() }
+    }
     $registration = Get-DmOperation -Name $operation
     if ($null -eq $registration -or $null -eq $registration.builder) {
         $result = New-DmChangeEntryResult -Operation $operation -State Blocked -Code 'INVALID_REQUEST' -Targets $targets `
