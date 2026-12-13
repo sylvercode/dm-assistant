@@ -802,6 +802,10 @@ function Get-DmInventoryMappingEvidenceSortKey {
 }
 
 function Get-DmInventoryProposalRoleKeys {
+    <#
+    .SYNOPSIS
+    Maps supported inventory roles to profile section keys.
+    #>
     [ordered]@{
         Adventures = 'adventures'
         Lore = 'lore'
@@ -813,6 +817,12 @@ function Get-DmInventoryProposalRoleKeys {
 }
 
 function Get-DmInventoryProposalSelections {
+    <#
+    .SYNOPSIS
+    Collects the selected paths and roles that constrain a profile proposal.
+    .PARAMETER Ambiguities
+    Inventory ambiguity records with alternatives and any selected alternative IDs.
+    #>
     param([Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Ambiguities)
     $roleKeys = Get-DmInventoryProposalRoleKeys
     $selectedPaths = [System.Collections.Generic.Dictionary[string, string]]::new([System.StringComparer]::Ordinal)
@@ -836,6 +846,20 @@ function Get-DmInventoryProposalSelections {
 }
 
 function Test-DmInventoryProposalAmbiguity {
+    <#
+    .SYNOPSIS
+    Determines whether an ambiguity's alternatives produce different profile section mappings.
+    .PARAMETER Group
+    Role or path ambiguity and its candidate alternatives.
+    .PARAMETER Mappings
+    Inventory mapping candidates to compare.
+    .PARAMETER Entries
+    Inventory entries used to identify eligible directories.
+    .PARAMETER BaseProfile
+    Effective profile supplying section paths when no candidate applies.
+    .PARAMETER Selections
+    Selected paths and roles that constrain the comparison.
+    #>
     param(
         [Parameter(Mandatory)]$Group,
         [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Mappings,
