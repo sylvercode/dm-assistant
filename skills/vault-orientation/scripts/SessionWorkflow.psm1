@@ -2460,7 +2460,7 @@ if ($null -eq (Get-DmOperation -Name 'session.prepare')) {
         -RequiresCampaignGroup -Description 'Prepares tentative session material without establishing campaign facts.'
 }
 if ($null -eq (Get-DmOperation -Name 'session.recap')) {
-    $null = Register-DmOperation -Name 'session.recap' -Modes @('preview', 'apply') -FactChanging $true `
+    $null = Register-DmOperation -Name 'session.recap' -Modes @('inspect', 'preview', 'apply') -FactChanging $true `
         -AllowedArguments ([ordered]@{
             content = @{ type = 'string'; required = $true; allowEmpty = $false }
             targetContent = @{ type = 'stringMap'; required = $false; allowEmpty = $true }
@@ -2469,7 +2469,7 @@ if ($null -eq (Get-DmOperation -Name 'session.recap')) {
         -RequiresCampaignGroup -Description 'Records confirmed actual play as a separately approved session recap.'
 }
 if ($null -eq (Get-DmOperation -Name 'knowledge.judgment')) {
-    $null = Register-DmOperation -Name 'knowledge.judgment' -Modes @('preview', 'apply') -FactChanging $true `
+    $null = Register-DmOperation -Name 'knowledge.judgment' -Modes @('inspect', 'preview', 'apply') -FactChanging $true `
         -AllowedArguments ([ordered]@{
             content = @{ type = 'string'; required = $true; allowEmpty = $false }
             targetContent = @{ type = 'stringMap'; required = $false; allowEmpty = $true }
@@ -2478,7 +2478,7 @@ if ($null -eq (Get-DmOperation -Name 'knowledge.judgment')) {
         -RequiresCampaignGroup -Description 'Applies an explicit, separately approved DM knowledge judgment.'
 }
 if ($null -eq (Get-DmOperation -Name 'lore.evolution')) {
-    $null = Register-DmOperation -Name 'lore.evolution' -Modes @('preview', 'apply') -FactChanging $true `
+    $null = Register-DmOperation -Name 'lore.evolution' -Modes @('inspect', 'preview', 'apply') -FactChanging $true `
         -AllowedArguments ([ordered]@{
             content = @{ type = 'string'; required = $true; allowEmpty = $false }
             targetContent = @{ type = 'stringMap'; required = $false; allowEmpty = $true }

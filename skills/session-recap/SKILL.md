@@ -1,10 +1,18 @@
 ---
 name: session-recap
-description: Scaffold for a future workflow that records confirmed session outcomes.
+description: Record only DM-confirmed actual-play outcomes in a separate session recap.
 ---
 
 # Session Recap
 
-This skill is a scaffold; its workflow is not implemented and must not be used
-to access or change campaign material. The shipped PowerShell entry point
-fails closed until the workflow is implemented.
+Use `Invoke-DmSessionRecap.ps1` with a `session-recap` WorkflowRequest and
+`prepare`, `preview`, or `apply`.
+
+Only explicitly confirmed outcomes enter actual play. Used, unused, and
+superseded preparation remains separate; adventure plans remain read-only
+sources. Lore, knowledge, and player delivery consequences remain independent
+deliverables with their own proposals and approval.
+
+Recap writes require exact preview and a later explicit DM approval. Missing,
+stale, or mismatched approval leaves the recap unapplied. A fresh prepare and
+preview cycle is required after any changed state.

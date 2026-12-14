@@ -154,21 +154,21 @@ provenance, and independent results without repeating shared matrices.
 
 ### Entry-point integration tests
 
-- [ ] T060 [US2] Add representative recap and lore entry-point integrations using fixed `SYN-SC002-01` through `SYN-SC002-03` and `SYN-SC003-01` through `SYN-SC003-04` input variations for confirmed outcomes, unused preparation, preserved plans/prior state, exact provenance, unresolved/resolved ambiguity, and independent delivery in `tests\powershell\SessionRecap.Tests.ps1` and `tests\powershell\KnowledgeLoreEvolution.Tests.ps1`; reuse Foundation assertions without duplicating exhaustive matrices
+- [X] T060 [US2] Add representative recap and lore entry-point integrations using fixed `SYN-SC002-01` through `SYN-SC002-03` and `SYN-SC003-01` through `SYN-SC003-04` input variations for confirmed outcomes, unused preparation, preserved plans/prior state, exact provenance, unresolved/resolved ambiguity, and independent delivery in `tests\powershell\SessionRecap.Tests.ps1` and `tests\powershell\KnowledgeLoreEvolution.Tests.ps1`; reuse Foundation assertions without duplicating exhaustive matrices
 
 ### Implementation for User Story 2
 
-- [ ] T061 [US2] Implement exact recap outcome confirmation, preparation dispositions, divergence, read-only adventure-plan, and unresolved-outcome validation in `skills\vault-orientation\scripts\SessionWorkflow.psm1`
-- [ ] T062 [US2] Implement exact lore `factId`, prior/new state, DM basis, single-session/explicit-none provenance, one-target, future-intent, and contradiction validation in `skills\vault-orientation\scripts\SessionWorkflow.psm1`
-- [ ] T063 [US2] Implement exactly one `session.recap` operation with one session-record target, zero-or-more explicitly requested independent lore/knowledge operations, and zero-or-more explicitly requested independent `player.delivery` operations in `skills\session-recap\scripts\Invoke-DmSessionRecap.ps1`
-- [ ] T064 [US2] Preserve only confirmed outcomes while retaining used/unused/superseded preparation and unchanged adventure-plan sources in `skills\session-recap\scripts\Invoke-DmSessionRecap.ps1`
-- [ ] T065 [US2] Implement the independent `lore.evolution` branch with exact provenance, preserved context, preview, approval, apply, and normalized targets in `skills\knowledge-lore-evolution\scripts\Invoke-DmKnowledgeLoreEvolution.ps1`
-- [ ] T066 [US2] Return separate recap/lore operation results and honest partial aggregation when another deliverable blocks in `skills\session-recap\scripts\Invoke-DmSessionRecap.ps1` and `skills\knowledge-lore-evolution\scripts\Invoke-DmKnowledgeLoreEvolution.ps1`
-- [ ] T067 [P] [US2] Document confirmed outcomes, used/unused/superseded preparation, unchanged adventure plans, independent consequences, and always-required approval in `skills\session-recap\SKILL.md`
-- [ ] T068 [P] [US2] Document established-state evolution, prior-context preservation, exact single-session or explicit-none provenance, future intent, ambiguity, and always-required approval in `skills\knowledge-lore-evolution\SKILL.md`
-- [ ] T069 [US2] Integrate immediate source, proposal, basis, provenance, runtime, target, and approval revalidation into the recap entry point in `skills\session-recap\scripts\Invoke-DmSessionRecap.ps1`
-- [ ] T070 [US2] Run the recap and lore entry-point integrations through `tests\powershell\Invoke-Tests.ps1` with `tests\powershell\SessionRecap.Tests.ps1` and `tests\powershell\KnowledgeLoreEvolution.Tests.ps1`
-- [ ] T071 [US2] Resolve only US2 integration failures without duplicating Foundation approval/state/provenance matrices in `tests\powershell\SessionRecap.Tests.ps1` and `tests\powershell\KnowledgeLoreEvolution.Tests.ps1`
+- [X] T061 [US2] Implement exact recap outcome confirmation, preparation dispositions, divergence, read-only adventure-plan, and unresolved-outcome validation in `skills\vault-orientation\scripts\SessionWorkflow.psm1`
+- [X] T062 [US2] Implement exact lore `factId`, prior/new state, DM basis, single-session/explicit-none provenance, one-target, future-intent, and contradiction validation in `skills\vault-orientation\scripts\SessionWorkflow.psm1`
+- [X] T063 [US2] Implement exactly one `session.recap` operation with one session-record target, zero-or-more explicitly requested independent lore/knowledge operations, and zero-or-more explicitly requested independent `player.delivery` operations in `skills\session-recap\scripts\Invoke-DmSessionRecap.ps1`
+- [X] T064 [US2] Preserve only confirmed outcomes while retaining used/unused/superseded preparation and unchanged adventure-plan sources in `skills\session-recap\scripts\Invoke-DmSessionRecap.ps1`
+- [X] T065 [US2] Implement the independent `lore.evolution` branch with exact provenance, preserved context, preview, approval, apply, and normalized targets in `skills\knowledge-lore-evolution\scripts\Invoke-DmKnowledgeLoreEvolution.ps1`
+- [X] T066 [US2] Return separate recap/lore operation results and honest partial aggregation when another deliverable blocks in `skills\session-recap\scripts\Invoke-DmSessionRecap.ps1` and `skills\knowledge-lore-evolution\scripts\Invoke-DmKnowledgeLoreEvolution.ps1`
+- [X] T067 [P] [US2] Document confirmed outcomes, used/unused/superseded preparation, unchanged adventure plans, independent consequences, and always-required approval in `skills\session-recap\SKILL.md`
+- [X] T068 [P] [US2] Document established-state evolution, prior-context preservation, exact single-session or explicit-none provenance, future intent, ambiguity, and always-required approval in `skills\knowledge-lore-evolution\SKILL.md`
+- [X] T069 [US2] Integrate immediate source, proposal, basis, provenance, runtime, target, and approval revalidation into the recap entry point in `skills\session-recap\scripts\Invoke-DmSessionRecap.ps1`
+- [X] T070 [US2] Run the recap and lore entry-point integrations through `tests\powershell\Invoke-Tests.ps1` with `tests\powershell\SessionRecap.Tests.ps1` and `tests\powershell\KnowledgeLoreEvolution.Tests.ps1`
+- [X] T071 [US2] Resolve only US2 integration failures without duplicating Foundation approval/state/provenance matrices in `tests\powershell\SessionRecap.Tests.ps1` and `tests\powershell\KnowledgeLoreEvolution.Tests.ps1`
 
 **Checkpoint**: Recap and lore are independently testable; plans and unused
 preparation remain unchanged, and ambiguous provenance stays unapplied.
