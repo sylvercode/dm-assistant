@@ -168,6 +168,29 @@ further note access and ask the DM. Provisional assumptions never authorize
 creating or changing notes. The same restriction applies to script-backed
 operations.
 
+## Setup, pause, preview, and fresh retry
+
+For session, recap, knowledge, lore, or player-delivery workflows:
+
+- Stop before campaign-note access when a dependency is unavailable, the exact
+  vault is unauthorized, or required guidance cannot be established.
+- Treat a preview as immutable review evidence. It binds the operation, vault,
+  campaign/group, targets, content, reason, scope, consumed versions, runtime,
+  provenance, and output boundary.
+- Cancel, decline, stale, missing, or mismatched approval produces no write.
+  Approval evidence cannot authorize another preview or deliverable.
+- Never infer a safer result by changing the request or retrying automatically.
+  Start a fresh prepare/preview cycle after changed scope, state, source,
+  target, runtime, boundary, or approval.
+- Preserve contradictory accounts separately and leave declared dependents
+  blocked. An independent safe deliverable may remain available, but no state
+  or approval is inherited.
+- On the first target failure, keep earlier completed targets unchanged and
+  mark later targets remaining. Do not roll back prior writes.
+- Player-facing output is the complete final-byte candidate checked against
+  sources, audience, boundary, and knowledge basis. On failure, return no
+  partial or unsafe bytes.
+
 ## Read-only inventory operation
 
 After completing the live dependency and exact-vault checks in step 2 and

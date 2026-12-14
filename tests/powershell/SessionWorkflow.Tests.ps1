@@ -5,6 +5,17 @@ Import-Module -Name (Join-Path -Path (Get-TestScriptsRoot) -ChildPath 'PlayerSaf
 Import-Module -Name (Join-Path -Path $PSScriptRoot -ChildPath 'TestHelpers.psm1') -Global
 
 BeforeAll {
+    $script:Us5Fixture = New-TestVaultFixture -Name 'us5' -ProfileText "version: 1`nguidance:`n  path: .dmassist-guidance.md`n" -Notes ([ordered]@{
+        '.dmassist-guidance.md' = 'Synthetic designated guidance.'
+        'Sessions/Source.md' = 'Synthetic source.'
+        'Lore/Gate.md' = 'The gate is closed.'
+    })
+    Enable-TestAuthorizationProvider -VaultRoot $script:Us5Fixture.Root
+}
+
+AfterAll { Remove-TestVaultFixture -Fixture $script:Us5Fixture }
+
+BeforeAll {
     function New-TestPreparationWorkflowRequest {
         [ordered]@{
             workflowRequestId = 'synthetic-request'
@@ -353,6 +364,39 @@ Describe 'Workflow preview and immediate revalidation' {
 }
 
 Describe 'WorkflowRequest closed schema and dependency validation' {
+    It 'blocks every entry point before note access when dependencies are unavailable' {
+        $before = Get-TestVaultSnapshot -Path $script:Us5Fixture.Root
+        $entries = @(
+            @{ script = 'session-preparation\scripts\Invoke-DmSessionPreparation.ps1'; owner = 'session-preparation'; deliverable = [ordered]@{
+                deliverableId='preparation'; kind='preparation'; dependencies=@(); requiresCampaignWrite=$false; operation='session.prepare'
+                request=[ordered]@{ session=[ordered]@{identity='SYN-SC007-01';label='Synthetic'}; sources=@([ordered]@{identity='source';path='Sessions/Source.md';role='session-record'}); targets=@(); audience='dm' }
+            } },
+            @{ script = 'session-recap\scripts\Invoke-DmSessionRecap.ps1'; owner = 'session-recap'; deliverable = [ordered]@{
+                deliverableId='recap'; kind='session-record-change'; dependencies=@(); requiresCampaignWrite=$true; operation='session.recap'
+                request=[ordered]@{ session=[ordered]@{identity='SYN-SC007-02';label='Synthetic'}; sources=@([ordered]@{identity='source';path='Sessions/Source.md';role='session-record'}); targets=@([ordered]@{identity='session-record';path='Sessions/Source.md'}); confirmedOutcomes=@(); preparationDisposition=@() }
+            } },
+            @{ script = 'knowledge-lore-evolution\scripts\Invoke-DmKnowledgeLoreEvolution.ps1'; owner = 'knowledge-lore'; deliverable = [ordered]@{
+                deliverableId='lore'; kind='lore-evolution'; dependencies=@(); requiresCampaignWrite=$true; operation='lore.evolution'
+                request=[ordered]@{ evolution=[ordered]@{factId='gate';priorState='Closed';newState='Open';provenance=[ordered]@{kind='none';reason='DM established outside play.'};basis=[ordered]@{kind='dm-confirmed';sourceIdentity='dm';recordedBasis='Explicit DM basis.'}}; sources=@([ordered]@{identity='lore';path='Lore/Gate.md';role='existing-lore'}); targets=@([ordered]@{identity='lore:gate';path='Lore/Gate.md'}) }
+            } }
+        )
+        foreach ($entry in $entries) {
+            $request = [ordered]@{
+                workflowRequestId = 'synthetic-us5'
+                vaultRoot = $script:Us5Fixture.Root
+                callerPreflight = [ordered]@{ vaultRoot = $script:Us5Fixture.Root; dependenciesReady = $false; vaultAuthorized = $true }
+                campaignGroup = [ordered]@{ campaign = 'Synthetic Campaign'; group = 'Synthetic Group' }
+                deliverables = @($entry.deliverable)
+            }
+            $scriptPath = Join-Path -Path (Get-TestRepositoryRoot) -ChildPath ('skills\' + $entry.script)
+            $output = & $scriptPath -Action prepare -RequestJson (ConvertTo-Json -InputObject $request -Depth 20 -Compress)
+            $output.workflowResult.overallStatus | Should -BeExactly 'blocked'
+            $output.workflowResult.blockedItems.Count | Should -BeGreaterThan 0
+        }
+        $after = Get-TestVaultSnapshot -Path $script:Us5Fixture.Root
+        (ConvertTo-DmJcsJson $before) | Should -BeExactly (ConvertTo-DmJcsJson $after)
+    }
+
     It 'accepts an explicitly sourced, draft-only preparation request' {
         $check = Test-DmWorkflowRequest -Owner session-preparation -Action prepare -Request (New-TestPreparationWorkflowRequest)
         $check.isValid | Should -BeTrue -Because ($check.errors -join '; ')
@@ -469,8 +513,8 @@ Describe 'WorkflowRequest closed schema and dependency validation' {
             $preview = [ordered]@{
                 previewId = 'sha256:' + ('c' * 64)
                 requiresApproval = $true
-                targets = @()
-                reviewedVersions = @()
+                targets = @([ordered]@{ identity = 'session-record'; path = 'Sessions/Synthetic.md'; observedVersion = 'sha256:' + ('d' * 64); replacementVersion = 'sha256:' + ('e' * 64); conversionDecision = 'preserve' })
+                reviewedVersions = @([ordered]@{ path = 'Sessions/Synthetic.md'; observedVersion = 'sha256:' + ('d' * 64); replacementVersion = 'sha256:' + ('e' * 64); conversionDecision = 'preserve' })
                 reviewedDependencyVersions = @()
                 proposal = [ordered]@{
                     operation = 'session.recap'
