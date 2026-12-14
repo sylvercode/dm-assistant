@@ -303,6 +303,46 @@ function Invoke-DmApply {
         $registration = Get-DmOperation -Name $operation
         $requiresApproval = $null -eq $registration -or
             [bool](Get-DmChangeClassification -Registration $registration -TargetCount $targets.Count).requiresApproval
+        if ($operation -ceq 'session.prepare' -and $targets.Count -eq 1 -and
+            [string]::IsNullOrWhiteSpace([string]$preflight.request.approvedPreviewId) -and
+            -not [string]::IsNullOrWhiteSpace([string]$preflight.request.previewId)) {
+            $proposedStatus = $null
+            try {
+                $proposed = ConvertFrom-Json -InputObject ([string]$preflight.request.arguments['content']) -AsHashtable -NoEnumerate -Depth 100
+                $proposedStatus = $proposed.status
+            }
+            catch { $proposedStatus = $null }
+            if ($proposedStatus -ceq 'tentative') {
+                $requiresApproval = $false
+            }
+        }
+        if ($operation -ceq 'session.prepare' -and $targets.Count -eq 1 -and
+            [string]::IsNullOrWhiteSpace([string]$preflight.request.approvedPreviewId) -and
+            -not [string]::IsNullOrWhiteSpace([string]$preflight.request.previewId)) {
+            if ($preflight.request.reviewedVersions -isnot [array] -or
+                $preflight.request.reviewedDependencyVersions -isnot [array]) {
+                $result = New-DmApplyBlockedResult -Operation $operation -Code 'CONFIRMATION_REQUIRED' -Targets $targets `
+                    -RemainingWork @('Regenerate the exact preview, then retry preparation apply.') `
+                    -Message 'Approval-free preparation apply requires exact preview review metadata.'
+                return [pscustomobject][ordered]@{ result = $result; applied = @() }
+            }
+            try {
+                $runtimeVersion = Get-DmRuntimeVersion
+                $digest = Get-DmPreviewDigest -Request $preflight.request `
+                    -ReviewedVersions ([object[]]$preflight.request.reviewedVersions) `
+                    -ReviewedDependencyVersions ([object[]]$preflight.request.reviewedDependencyVersions) `
+                    -RuntimeVersion $runtimeVersion -CanonicalVaultRoot ([string]$preflight.boundary.canonicalRoot)
+            }
+            catch {
+                $digest = ''
+            }
+            if ($digest -cne [string]$preflight.request.previewId) {
+                $result = New-DmApplyBlockedResult -Operation $operation -Code 'CONFIRMATION_REQUIRED' -Targets $targets `
+                    -RemainingWork @('Regenerate the exact preview, then retry preparation apply.') `
+                    -Message 'The approval-free apply identity does not match the exact current preview.'
+                return [pscustomobject][ordered]@{ result = $result; applied = @() }
+            }
+        }
         if ($requiresApproval -and [string]::IsNullOrWhiteSpace([string]$preflight.request.approvedPreviewId)) {
             $result = New-DmApplyBlockedResult -Operation $operation -Code 'CONFIRMATION_REQUIRED' -Targets $targets `
                 -RemainingWork @('Review the exact preview and submit its previewId and reviewed versions to apply.') `

@@ -9,7 +9,7 @@ Import-Module -Name (Join-Path -Path $PSScriptRoot -ChildPath 'VaultPathValidati
 # vault root (that happens after the authorization gate).
 
 $script:DmRequestFields = @('contractVersion', 'requestId', 'operation', 'vaultRoot', 'campaignGroup', 'mode', 'arguments', 'targets', 'callerPreflight', 'authoringInputs',
-    'approvedPreviewId', 'reviewedVersions', 'reviewedDependencyVersions', 'declinedReviewId')
+    'previewId', 'approvedPreviewId', 'reviewedVersions', 'reviewedDependencyVersions', 'declinedReviewId')
 $script:DmRequiredRequestFields = @('contractVersion', 'requestId', 'operation', 'vaultRoot', 'campaignGroup', 'mode', 'arguments', 'targets')
 $script:DmModes = @('inspect', 'preview', 'apply')
 $script:DmArgumentTypes = @('string', 'boolean', 'integer', 'stringArray', 'stringMap', 'mappingDecisions')
@@ -672,6 +672,7 @@ function Test-DmOperationRequest {
         $problems.Add('authoringInputs is valid only for article-creation operations.')
     }
 
+    $preview = $f['previewId']
     $approved = $f['approvedPreviewId']
     $reviewed = $f['reviewedVersions']
     $reviewedDeps = $f['reviewedDependencyVersions']
@@ -680,6 +681,13 @@ function Test-DmOperationRequest {
     $reviewedVersions = $null
     $reviewedDependencyVersions = $null
     $declinedReviewId = $null
+    $previewId = $null
+    if ($preview.present) {
+        if ($preview.value -isnot [string] -or $preview.value -cnotmatch $script:DmDigestPattern) { $problems.Add('previewId must be a sha256 preview identifier.') }
+        if ($mode -cne 'apply') { $problems.Add('previewId is valid only with mode apply.') }
+        $previewId = $preview.value
+        if ($approved.present -and [string]$preview.value -cne [string]$approved.value) { $problems.Add('approvedPreviewId must equal previewId.') }
+    }
 
     if ($approved.present) {
         if ($approved.value -isnot [string] -or $approved.value -cnotmatch $script:DmDigestPattern) { $problems.Add('approvedPreviewId must be a sha256 preview identifier.') }
@@ -760,6 +768,7 @@ function Test-DmOperationRequest {
         mode                       = $mode
         arguments                  = $arguments
         targets                    = $targets
+        previewId                  = $previewId
         approvedPreviewId          = $approvedPreviewId
         reviewedVersions           = $reviewedVersions
         reviewedDependencyVersions = $reviewedDependencyVersions

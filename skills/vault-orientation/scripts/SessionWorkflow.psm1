@@ -1445,11 +1445,49 @@ function Test-DmWorkflowPreviewResult {
         Add-DmWorkflowValidationError $Errors 'Preview identity or approval classification is invalid.'
         $valid = $false
     }
-    if (-not (Test-DmWorkflowArray (Get-DmWorkflowField $Value 'targets').value) -or
-        -not (Test-DmWorkflowVersionedRecords (Get-DmWorkflowField $Value 'reviewedVersions').value 'reviewedVersions' $Errors) -or
-        -not (Test-DmWorkflowVersionedRecords (Get-DmWorkflowField $Value 'reviewedDependencyVersions').value 'reviewedDependencyVersions' $Errors)) {
-        Add-DmWorkflowValidationError $Errors 'Preview targets or reviewed versions are invalid.'
+    if (-not (Test-DmWorkflowArray (Get-DmWorkflowField $Value 'targets').value)) {
+        Add-DmWorkflowValidationError $Errors 'Preview targets are invalid.'
         $valid = $false
+    }
+    $reviewedVersions = (Get-DmWorkflowField $Value 'reviewedVersions').value
+    if (-not (Test-DmWorkflowArray $reviewedVersions) -or $reviewedVersions.Count -eq 0) {
+        Add-DmWorkflowValidationError $Errors 'Preview reviewedVersions must be a non-empty ordered array.'
+        $valid = $false
+    }
+    else {
+        foreach ($reviewed in $reviewedVersions) {
+            if (-not (Test-DmWorkflowExactRecord $reviewed @('path', 'observedVersion', 'replacementVersion', 'conversionDecision') `
+                        @('path', 'observedVersion', 'replacementVersion', 'conversionDecision') 'reviewedVersions item' $Errors) -or
+                -not (Test-DmWorkflowPath (Get-DmWorkflowField $reviewed 'path').value 'reviewedVersion path' $Errors) -or
+                (Get-DmWorkflowField $reviewed 'conversionDecision').value -cne 'preserve') {
+                $valid = $false
+            }
+            foreach ($field in @('observedVersion', 'replacementVersion')) {
+                $version = (Get-DmWorkflowField $reviewed $field).value
+                if ($version -isnot [string] -or $version -cnotmatch '\A(absent|sha256:[0-9a-f]{64})\z') {
+                    Add-DmWorkflowValidationError $Errors "reviewedVersions.$field is invalid."
+                    $valid = $false
+                }
+            }
+        }
+    }
+    $reviewedDependencies = (Get-DmWorkflowField $Value 'reviewedDependencyVersions').value
+    if (-not (Test-DmWorkflowArray $reviewedDependencies)) {
+        Add-DmWorkflowValidationError $Errors 'Preview reviewedDependencyVersions must be an ordered array.'
+        $valid = $false
+    }
+    else {
+        foreach ($dependency in $reviewedDependencies) {
+            if (-not (Test-DmWorkflowExactRecord $dependency @('identity', 'version') @('identity', 'version') 'reviewedDependencyVersions item' $Errors) -or
+                -not (Test-DmWorkflowIdentity (Get-DmWorkflowField $dependency 'identity').value 'reviewedDependency identity' $Errors)) {
+                $valid = $false
+            }
+            $version = (Get-DmWorkflowField $dependency 'version').value
+            if ($version -isnot [string] -or $version -cnotmatch '\A(directory|sha256:[0-9a-f]{64})\z') {
+                Add-DmWorkflowValidationError $Errors 'reviewedDependencyVersions item has an invalid version.'
+                $valid = $false
+            }
+        }
     }
     $proposal = (Get-DmWorkflowField $Value 'proposal').value
     $proposalFields = @('operation', 'scope', 'sourceOrReason', 'uncertainty', 'conflicts', 'proposedContent')
@@ -2413,7 +2451,7 @@ $script:DmSessionWorkflowBuilder = {
 }
 
 if ($null -eq (Get-DmOperation -Name 'session.prepare')) {
-    $null = Register-DmOperation -Name 'session.prepare' -Modes @('preview', 'apply') -FactChanging $false `
+    $null = Register-DmOperation -Name 'session.prepare' -Modes @('inspect', 'preview', 'apply') -FactChanging $false `
         -AllowedArguments ([ordered]@{
             content = @{ type = 'string'; required = $true; allowEmpty = $true }
             targetContent = @{ type = 'stringMap'; required = $false; allowEmpty = $true }

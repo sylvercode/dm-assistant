@@ -875,7 +875,7 @@ function Get-DmChangePlan {
             $plan.Add([pscustomobject][ordered]@{
                 path = $targets[$i]
                 resolution = $resolutions[$i]
-                parentResolution = $resolutions[$i].workflowParentResolution
+                parentResolution = $(if ($resolutions[$i].PSObject.Properties['workflowParentResolution']) { $resolutions[$i].workflowParentResolution } else { $null })
                 observedVersion = 'absent'
                 replacementVersion = Get-DmByteFingerprint -Bytes ([byte[]]$prepared.bytes)
                 conversionDecision = 'preserve'

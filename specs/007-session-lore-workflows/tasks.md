@@ -121,21 +121,21 @@ integration without duplicating Foundation matrices.
 
 ### Entry-point integration test
 
-- [ ] T048 [US1] Add representative `session-preparation` entry-point integration with the fixed `SYN-SC001-01` through `SYN-SC001-03` input variations covering tentative output, distinct character knowledge, one optional complete-effect page-local target, unchanged campaign facts, and one independent player delivery in `tests\powershell\SessionPreparation.Tests.ps1`; reuse Foundation assertions rather than copying its matrices
+- [X] T048 [US1] Add representative `session-preparation` entry-point integration with the fixed `SYN-SC001-01` through `SYN-SC001-03` input variations covering tentative output, distinct character knowledge, one optional complete-effect page-local target, unchanged campaign facts, and one independent player delivery in `tests\powershell\SessionPreparation.Tests.ps1`; reuse Foundation assertions rather than copying its matrices
 
 ### Implementation for User Story 1
 
-- [ ] T049 [US1] Implement session, audience, selected-source-role, character-scope, uncertainty, and zero-or-one-target preparation validation in `skills\vault-orientation\scripts\SessionWorkflow.psm1`
-- [ ] T050 [US1] Enforce exactly one `session.prepare` deliverable plus only explicit independent `player.delivery` deliverables in `skills\vault-orientation\scripts\SessionWorkflow.psm1`
-- [ ] T051 [US1] Serialize tentative preparation as the closed `title/status/sections/characterKnowledge/playerBoundary` proposal in `skills\vault-orientation\scripts\SessionWorkflow.psm1`
-- [ ] T052 [US1] Integrate preparation-specific context with the complete-effect page-local apply classifier already implemented and exhaustively tested by Foundation T032/T045, without deferring any Foundation predicate to US1 or changing mandatory exact preview, immediate revalidation, or fact boundaries in `skills\vault-orientation\scripts\ChangePreview.psm1`
-- [ ] T053 [US1] Implement the UTF-8 JSON `prepare|preview|apply` aggregate entry point and exact `session.prepare` request fields in `skills\session-preparation\scripts\Invoke-DmSessionPreparation.ps1`
-- [ ] T054 [US1] Integrate preflight, source relevance, version binding, read-only stages, preview/apply, no-op `unchanged` deliverable, containment, and fresh-state checks in `skills\session-preparation\scripts\Invoke-DmSessionPreparation.ps1`
-- [ ] T055 [US1] Return truthful available/applied/unchanged/blocked preparation deliverables with exact wire and normalized target results in `skills\session-preparation\scripts\Invoke-DmSessionPreparation.ps1`
-- [ ] T056 [US1] Integrate explicit independent `player.delivery` deliverables without target, write preview, or approval inheritance in `skills\session-preparation\scripts\Invoke-DmSessionPreparation.ps1`
-- [ ] T057 [US1] Document tentative-only behavior, source roles, zero/one target, mandatory exact preview, complete-effect page-locality and preservation, the qualifying explicit `session.prepare` write's apply-only exception to separate later DM approval, no-history/no-knowledge boundaries, and partial/blocked results in `skills\session-preparation\SKILL.md`; distinguish read-only stages/drafts/delivery from exempt writes and leave generic cosmetic maintenance outside these operations
-- [ ] T058 [US1] Run the preparation entry-point integration through `tests\powershell\Invoke-Tests.ps1` with `tests\powershell\SessionPreparation.Tests.ps1`
-- [ ] T059 [US1] Resolve only US1 integration failures without duplicating Foundation matrices in `tests\powershell\SessionPreparation.Tests.ps1`
+- [X] T049 [US1] Implement session, audience, selected-source-role, character-scope, uncertainty, and zero-or-one-target preparation validation in `skills\vault-orientation\scripts\SessionWorkflow.psm1`
+- [X] T050 [US1] Enforce exactly one `session.prepare` deliverable plus only explicit independent `player.delivery` deliverables in `skills\vault-orientation\scripts\SessionWorkflow.psm1`
+- [X] T051 [US1] Serialize tentative preparation as the closed `title/status/sections/characterKnowledge/playerBoundary` proposal in `skills\vault-orientation\scripts\SessionWorkflow.psm1`
+- [X] T052 [US1] Integrate preparation-specific context with the complete-effect page-local apply classifier already implemented and exhaustively tested by Foundation T032/T045, without deferring any Foundation predicate to US1 or changing mandatory exact preview, immediate revalidation, or fact boundaries in `skills\vault-orientation\scripts\ChangePreview.psm1`
+- [X] T053 [US1] Implement the UTF-8 JSON `prepare|preview|apply` aggregate entry point and exact `session.prepare` request fields in `skills\session-preparation\scripts\Invoke-DmSessionPreparation.ps1`
+- [X] T054 [US1] Integrate preflight, source relevance, version binding, read-only stages, preview/apply, no-op `unchanged` deliverable, containment, and fresh-state checks in `skills\session-preparation\scripts\Invoke-DmSessionPreparation.ps1`
+- [X] T055 [US1] Return truthful available/applied/unchanged/blocked preparation deliverables with exact wire and normalized target results in `skills\session-preparation\scripts\Invoke-DmSessionPreparation.ps1`
+- [X] T056 [US1] Integrate explicit independent `player.delivery` deliverables without target, write preview, or approval inheritance in `skills\session-preparation\scripts\Invoke-DmSessionPreparation.ps1`
+- [X] T057 [US1] Document tentative-only behavior, source roles, zero/one target, mandatory exact preview, complete-effect page-locality and preservation, the qualifying explicit `session.prepare` write's apply-only exception to separate later DM approval, no-history/no-knowledge boundaries, and partial/blocked results in `skills\session-preparation\SKILL.md`; distinguish read-only stages/drafts/delivery from exempt writes and leave generic cosmetic maintenance outside these operations
+- [X] T058 [US1] Run the preparation entry-point integration through `tests\powershell\Invoke-Tests.ps1` with `tests\powershell\SessionPreparation.Tests.ps1`
+- [X] T059 [US1] Resolve only US1 integration failures without duplicating Foundation matrices in `tests\powershell\SessionPreparation.Tests.ps1`
 
 **Checkpoint**: Preparation independently returns tentative material or one
 previewed preparation-note write; no campaign fact, knowledge, lore, or plan is
