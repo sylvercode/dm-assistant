@@ -10,7 +10,8 @@ foreach ($module in @(
     'VaultConfiguration',
     'OperationRequest',
     'ChangePreview',
-    'ApplyNoteChanges'
+    'ApplyNoteChanges',
+    'PlayerSafety'
 )) {
     Import-Module -Name (Join-Path -Path $PSScriptRoot -ChildPath "$module.psm1") -ErrorAction Stop
 }
@@ -1303,10 +1304,174 @@ function Test-DmWorkflowRequest {
     & $finish ($errors.Count -eq 0)
 }
 
+function Test-DmWorkflowVersionedRecords {
+    <#
+    .SYNOPSIS
+    Validates ordered identity, path, and version records.
+    .PARAMETER Value
+    Ordered versioned records.
+    .PARAMETER Label
+    Diagnostic label.
+    .PARAMETER Errors
+    Ordered validation diagnostics.
+    .PARAMETER IncludeRole
+    Requires and validates an exact source role.
+    #>
+    param(
+        [AllowNull()]$Value,
+        [Parameter(Mandatory)][string]$Label,
+        [Parameter(Mandatory)][AllowEmptyCollection()][System.Collections.Generic.List[string]]$Errors,
+        [switch]$IncludeRole
+    )
+    if (-not (Test-DmWorkflowArray $Value)) {
+        Add-DmWorkflowValidationError $Errors "$Label must be an ordered array."
+        return $false
+    }
+    $valid = $true
+    foreach ($record in $Value) {
+        $fields = if ($IncludeRole) { @('identity', 'path', 'role', 'version') } else { @('identity', 'path', 'version') }
+        if (-not (Test-DmWorkflowExactRecord $record $fields $fields $Label $Errors) -or
+            -not (Test-DmWorkflowIdentity (Get-DmWorkflowField $record 'identity').value "$Label identity" $Errors) -or
+            -not (Test-DmWorkflowPath (Get-DmWorkflowField $record 'path').value "$Label path" $Errors)) {
+            $valid = $false
+        }
+        if ($IncludeRole -and -not (Test-DmWorkflowIdentity (Get-DmWorkflowField $record 'role').value "$Label role" $Errors)) { $valid = $false }
+        $version = (Get-DmWorkflowField $record 'version').value
+        if ($version -isnot [string] -or $version -cnotmatch '\A(absent|directory|sha256:[0-9a-f]{64})\z') {
+            Add-DmWorkflowValidationError $Errors "$Label contains an invalid version."
+            $valid = $false
+        }
+    }
+    $valid
+}
+
+function Test-DmWorkflowPreparationResult {
+    <#
+    .SYNOPSIS
+    Validates operation-specific prepare-stage result fields.
+    .PARAMETER Value
+    Preparation result record.
+    .PARAMETER Kind
+    Contracted deliverable kind.
+    .PARAMETER Errors
+    Ordered validation diagnostics.
+    #>
+    param(
+        [AllowNull()]$Value,
+        [Parameter(Mandatory)][string]$Kind,
+        [Parameter(Mandatory)][AllowEmptyCollection()][System.Collections.Generic.List[string]]$Errors
+    )
+    $common = @('preparationId', 'contextInputs')
+    $specific = switch -CaseSensitive ($Kind) {
+        'preparation' { @('session', 'sourceSummary', 'uncertainty', 'suggestedDraft') }
+        'session-record-change' { @('session', 'actualPlayDraft', 'unusedPreparation', 'divergences', 'ambiguities', 'readOnlyAdventurePaths') }
+        'knowledge-judgment' { @('subjects', 'exceptions', 'status', 'truthExposureBoundary', 'ambiguities') }
+        'lore-evolution' { @('factId', 'preservedPriorContext', 'proposedNewState', 'provenance', 'contradictions', 'ambiguities') }
+        default { return $false }
+    }
+    if (-not (Test-DmWorkflowExactRecord $Value ($common + $specific) ($common + $specific) 'preparation result' $Errors)) { return $false }
+    $valid = $true
+    $preparationId = (Get-DmWorkflowField $Value 'preparationId').value
+    if ($preparationId -isnot [string] -or $preparationId -cnotmatch $script:DmWorkflowHashPattern) {
+        Add-DmWorkflowValidationError $Errors 'preparation result preparationId must be a sha256 identifier.'
+        $valid = $false
+    }
+    if (-not (Test-DmWorkflowVersionedRecords (Get-DmWorkflowField $Value 'contextInputs').value 'contextInputs' $Errors)) { $valid = $false }
+
+    switch -CaseSensitive ($Kind) {
+        'preparation' {
+            if (-not (Test-DmWorkflowSessionRecord (Get-DmWorkflowField $Value 'session').value 'preparation.session' $Errors)) { $valid = $false }
+            if (-not (Test-DmWorkflowVersionedRecords (Get-DmWorkflowField $Value 'sourceSummary').value 'sourceSummary' $Errors -IncludeRole)) { $valid = $false }
+            foreach ($field in @('uncertainty')) {
+                if (-not (Test-DmWorkflowStringArray (Get-DmWorkflowField $Value $field).value $field $Errors)) { $valid = $false }
+            }
+        }
+        'session-record-change' {
+            if (-not (Test-DmWorkflowSessionRecord (Get-DmWorkflowField $Value 'session').value 'recap preparation.session' $Errors)) { $valid = $false }
+            foreach ($field in @('actualPlayDraft', 'unusedPreparation', 'divergences', 'ambiguities', 'readOnlyAdventurePaths')) {
+                if (-not (Test-DmWorkflowArray (Get-DmWorkflowField $Value $field).value)) {
+                    Add-DmWorkflowValidationError $Errors "recap preparation.$field must be an ordered array."
+                    $valid = $false
+                }
+            }
+        }
+        'knowledge-judgment' {
+            if (-not (Test-DmWorkflowStringArray (Get-DmWorkflowField $Value 'subjects').value 'preparation subjects' $Errors 1) -or
+                -not (Test-DmWorkflowArray (Get-DmWorkflowField $Value 'exceptions').value) -or
+                (Get-DmWorkflowField $Value 'status').value -cnotin @('known', 'rumor', 'mistaken-belief', 'does-not-know') -or
+                (Get-DmWorkflowField $Value 'truthExposureBoundary').value -cnotin @('dm-only', 'unavailable') -or
+                -not (Test-DmWorkflowArray (Get-DmWorkflowField $Value 'ambiguities').value)) {
+                Add-DmWorkflowValidationError $Errors 'Knowledge preparation fields do not match their closed domains.'
+                $valid = $false
+            }
+        }
+        'lore-evolution' {
+            foreach ($field in @('factId', 'preservedPriorContext', 'proposedNewState')) {
+                if (-not (Test-DmWorkflowIdentity (Get-DmWorkflowField $Value $field).value "lore preparation $field" $Errors)) { $valid = $false }
+            }
+            foreach ($field in @('contradictions', 'ambiguities')) {
+                if (-not (Test-DmWorkflowArray (Get-DmWorkflowField $Value $field).value)) {
+                    Add-DmWorkflowValidationError $Errors "lore preparation.$field must be an ordered array."
+                    $valid = $false
+                }
+            }
+        }
+    }
+    $valid
+}
+
+function Test-DmWorkflowPreviewResult {
+    <#
+    .SYNOPSIS
+    Validates the exact preview-stage result shape.
+    .PARAMETER Value
+    Preview result record.
+    .PARAMETER Operation
+    Fixed operation identifier.
+    .PARAMETER Errors
+    Ordered validation diagnostics.
+    #>
+    param(
+        [AllowNull()]$Value,
+        [Parameter(Mandatory)][string]$Operation,
+        [Parameter(Mandatory)][AllowEmptyCollection()][System.Collections.Generic.List[string]]$Errors
+    )
+    $fields = @('previewId', 'requiresApproval', 'targets', 'reviewedVersions', 'reviewedDependencyVersions', 'proposal')
+    if (-not (Test-DmWorkflowExactRecord $Value $fields $fields 'preview result' $Errors)) { return $false }
+    $valid = $true
+    if ((Get-DmWorkflowField $Value 'previewId').value -isnot [string] -or
+        (Get-DmWorkflowField $Value 'previewId').value -cnotmatch $script:DmWorkflowHashPattern -or
+        (Get-DmWorkflowField $Value 'requiresApproval').value -isnot [bool]) {
+        Add-DmWorkflowValidationError $Errors 'Preview identity or approval classification is invalid.'
+        $valid = $false
+    }
+    if (-not (Test-DmWorkflowArray (Get-DmWorkflowField $Value 'targets').value) -or
+        -not (Test-DmWorkflowVersionedRecords (Get-DmWorkflowField $Value 'reviewedVersions').value 'reviewedVersions' $Errors) -or
+        -not (Test-DmWorkflowVersionedRecords (Get-DmWorkflowField $Value 'reviewedDependencyVersions').value 'reviewedDependencyVersions' $Errors)) {
+        Add-DmWorkflowValidationError $Errors 'Preview targets or reviewed versions are invalid.'
+        $valid = $false
+    }
+    $proposal = (Get-DmWorkflowField $Value 'proposal').value
+    $proposalFields = @('operation', 'scope', 'sourceOrReason', 'uncertainty', 'conflicts', 'proposedContent')
+    if (-not (Test-DmWorkflowExactRecord $proposal $proposalFields $proposalFields 'preview proposal' $Errors)) {
+        return $false
+    }
+    if ((Get-DmWorkflowField $proposal 'operation').value -cne $Operation -or
+        -not (Test-DmWorkflowIdentity (Get-DmWorkflowField $proposal 'scope').value 'preview scope' $Errors) -or
+        -not (Test-DmWorkflowArray (Get-DmWorkflowField $proposal 'sourceOrReason').value) -or
+        -not (Test-DmWorkflowStringArray (Get-DmWorkflowField $proposal 'uncertainty').value 'preview uncertainty' $Errors) -or
+        -not (Test-DmWorkflowArray (Get-DmWorkflowField $proposal 'conflicts').value) -or
+        -not (Test-DmWorkflowObject (Get-DmWorkflowField $proposal 'proposedContent').value)) {
+        Add-DmWorkflowValidationError $Errors 'Preview proposal does not match the operation or its closed fields.'
+        $valid = $false
+    }
+    $valid
+}
+
 function Test-DmWorkflowResult {
     <#
     .SYNOPSIS
-    Validates the outer shape of an aggregate workflow result.
+    Validates a closed aggregate workflow result and its nested result records.
     .PARAMETER WorkflowResult
     Result record to validate.
     #>
@@ -1320,9 +1485,7 @@ function Test-DmWorkflowResult {
     if (-not $valid) { return [pscustomobject]@{ isValid = $false; errors = $errors.ToArray() } }
     $status = (Get-DmWorkflowField $WorkflowResult 'overallStatus').value
     $stage = (Get-DmWorkflowField $WorkflowResult 'stage').value
-    foreach ($field in @('workflowRequestId')) {
-        if (-not (Test-DmWorkflowIdentity (Get-DmWorkflowField $WorkflowResult $field).value $field $errors)) { $valid = $false }
-    }
+    if (-not (Test-DmWorkflowIdentity (Get-DmWorkflowField $WorkflowResult 'workflowRequestId').value 'workflowRequestId' $errors)) { $valid = $false }
     if ($status -cnotin $script:DmWorkflowAggregateStatuses -or $stage -cnotin @('prepare', 'preview', 'apply')) {
         Add-DmWorkflowValidationError $errors 'WorkflowResult contains an unknown stage or aggregate status.'
         $valid = $false
@@ -1333,7 +1496,866 @@ function Test-DmWorkflowResult {
             $valid = $false
         }
     }
+    if (-not $valid) { return [pscustomobject][ordered]@{ isValid = $false; errors = [string[]]$errors.ToArray() } }
+
+    $deliverables = (Get-DmWorkflowField $WorkflowResult 'deliverables').value
+    $operations = (Get-DmWorkflowField $WorkflowResult 'operationResults').value
+    $blockedItems = (Get-DmWorkflowField $WorkflowResult 'blockedItems').value
+    $conflicts = (Get-DmWorkflowField $WorkflowResult 'conflicts').value
+    if ($deliverables.Count -eq 0) {
+        Add-DmWorkflowValidationError $errors 'WorkflowResult.deliverables must contain at least one result.'
+        $valid = $false
+    }
+
+    $deliverableIds = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+    $deliverableKinds = [System.Collections.Generic.Dictionary[string, string]]::new([System.StringComparer]::Ordinal)
+    $deliverableStatuses = [System.Collections.Generic.Dictionary[string, string]]::new([System.StringComparer]::Ordinal)
+    $successful = 0
+    $unsuccessful = 0
+    foreach ($deliverable in $deliverables) {
+        if (-not (Test-DmWorkflowExactRecord $deliverable @(
+                    'deliverableId', 'kind', 'status', 'message', 'isPartialCompletion',
+                    'preparation', 'preview', 'audience', 'intendedBoundary', 'sourceRefs',
+                    'knowledgeBasis', 'safeContent', 'safetyVersion', 'playerSafety'
+                ) @('deliverableId', 'kind', 'status', 'message', 'isPartialCompletion') 'deliverable result' $errors)) {
+            $valid = $false
+            continue
+        }
+        $id = (Get-DmWorkflowField $deliverable 'deliverableId').value
+        $kind = (Get-DmWorkflowField $deliverable 'kind').value
+        $deliverableStatus = (Get-DmWorkflowField $deliverable 'status').value
+        $partial = (Get-DmWorkflowField $deliverable 'isPartialCompletion').value
+        if (-not (Test-DmWorkflowIdentity $id 'deliverable result deliverableId' $errors) -or -not $deliverableIds.Add([string]$id)) {
+            Add-DmWorkflowValidationError $errors 'WorkflowResult deliverable identities must be unique non-empty strings.'
+            $valid = $false
+        }
+        elseif ($kind -is [string]) {
+            $deliverableKinds[[string]$id] = $kind
+            $deliverableStatuses[[string]$id] = [string]$deliverableStatus
+        }
+        if ($kind -isnot [string] -or $kind -cnotin @('preparation', 'session-record-change', 'knowledge-judgment', 'lore-evolution', 'handout', 'read-aloud')) {
+            Add-DmWorkflowValidationError $errors 'WorkflowResult contains an unknown deliverable kind.'
+            $valid = $false
+        }
+        if ($deliverableStatus -isnot [string] -or $deliverableStatus -cnotin $script:DmWorkflowStatuses) {
+            Add-DmWorkflowValidationError $errors 'WorkflowResult contains an unknown deliverable status.'
+            $valid = $false
+        }
+        if ((Get-DmWorkflowField $deliverable 'message').value -isnot [string] -or
+            [string]::IsNullOrWhiteSpace((Get-DmWorkflowField $deliverable 'message').value) -or $partial -isnot [bool]) {
+            Add-DmWorkflowValidationError $errors 'Deliverable result message and isPartialCompletion have invalid values.'
+            $valid = $false
+        }
+
+        $allowedFields = switch -CaseSensitive ($kind) {
+            'preparation' { @('preparation', 'preview') }
+            'session-record-change' { @('preparation', 'preview') }
+            'knowledge-judgment' { @('preparation', 'preview') }
+            'lore-evolution' { @('preparation', 'preview') }
+            'handout' { @('audience', 'intendedBoundary', 'sourceRefs', 'knowledgeBasis', 'safeContent', 'safetyVersion', 'playerSafety') }
+            'read-aloud' { @('audience', 'intendedBoundary', 'sourceRefs', 'knowledgeBasis', 'safeContent', 'safetyVersion', 'playerSafety') }
+            default { @() }
+        }
+        foreach ($name in (Get-DmWorkflowFieldNames $deliverable)) {
+            if ($name -cin @('preparation', 'preview', 'audience', 'intendedBoundary', 'sourceRefs', 'knowledgeBasis', 'safeContent', 'safetyVersion', 'playerSafety') -and
+                $name -cnotin $allowedFields) {
+                Add-DmWorkflowValidationError $errors 'Deliverable result contains fields that do not match its kind.'
+                $valid = $false
+                break
+            }
+        }
+        if ($deliverableStatus -cin @('available', 'applied', 'unchanged')) { $successful++ }
+        else { $unsuccessful++ }
+
+        if ($kind -cin @('handout', 'read-aloud')) {
+            foreach ($field in @('audience', 'intendedBoundary')) {
+                $fieldValue = (Get-DmWorkflowField $deliverable $field).value
+                if (-not (Test-DmWorkflowIdentity $fieldValue "deliverable $field" $errors)) { $valid = $false }
+            }
+            $sourceRefs = (Get-DmWorkflowField $deliverable 'sourceRefs').value
+            if (-not (Test-DmWorkflowArray $sourceRefs) -or $sourceRefs.Count -eq 0) {
+                Add-DmWorkflowValidationError $errors 'Player delivery sourceRefs must be a non-empty ordered array.'
+                $valid = $false
+            }
+            else {
+                $sourceIds = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+                foreach ($sourceRef in $sourceRefs) {
+                    if (-not (Test-DmWorkflowExactRecord $sourceRef @('identity', 'path', 'version') `
+                                @('identity', 'path', 'version') 'player delivery source ref' $errors) -or
+                        -not (Test-DmWorkflowIdentity (Get-DmWorkflowField $sourceRef 'identity').value 'source identity' $errors) -or
+                        -not (Test-DmWorkflowPath (Get-DmWorkflowField $sourceRef 'path').value 'source path' $errors) -or
+                        (Get-DmWorkflowField $sourceRef 'version').value -isnot [string] -or
+                        (Get-DmWorkflowField $sourceRef 'version').value -cnotmatch $script:DmWorkflowHashPattern -or
+                        -not $sourceIds.Add([string](Get-DmWorkflowField $sourceRef 'identity').value)) {
+                        Add-DmWorkflowValidationError $errors 'Player delivery source refs must have unique identities and exact versioned paths.'
+                        $valid = $false
+                    }
+                }
+            }
+            $knowledgeBasis = Get-DmWorkflowField $deliverable 'knowledgeBasis'
+            if ($knowledgeBasis.present) {
+                if (-not (Test-DmWorkflowArray $knowledgeBasis.value) -or $knowledgeBasis.value.Count -eq 0) {
+                    Add-DmWorkflowValidationError $errors 'A player-delivery knowledgeBasis must be a non-empty ordered array when provided.'
+                    $valid = $false
+                }
+                else {
+                    foreach ($entry in $knowledgeBasis.value) {
+                        if (-not (Test-DmWorkflowExactRecord $entry @('subjectId', 'contentIdentity', 'status') `
+                                    @('subjectId', 'contentIdentity', 'status') 'player-delivery knowledge basis' $errors) -or
+                            -not (Test-DmWorkflowIdentity (Get-DmWorkflowField $entry 'subjectId').value 'knowledge subject' $errors) -or
+                            -not (Test-DmWorkflowIdentity (Get-DmWorkflowField $entry 'contentIdentity').value 'knowledge content identity' $errors) -or
+                            (Get-DmWorkflowField $entry 'status').value -cnotin @('known', 'rumor', 'mistaken-belief')) {
+                            Add-DmWorkflowValidationError $errors 'Player-delivery knowledge basis contains an invalid entry.'
+                            $valid = $false
+                        }
+                    }
+                }
+            }
+            $safetyField = Get-DmWorkflowField $deliverable 'playerSafety'
+            $safeContentField = Get-DmWorkflowField $deliverable 'safeContent'
+            $safetyVersion = (Get-DmWorkflowField $deliverable 'safetyVersion').value
+            if ($safetyField.present) {
+                $safety = $safetyField.value
+                $passed = (Get-DmWorkflowField $safety 'passed').value
+                if (-not (Test-DmWorkflowExactRecord $safety @('kind', 'sourceBoundary', 'checkedVersion', 'passed') `
+                            @('kind', 'sourceBoundary', 'checkedVersion', 'passed') 'playerSafety' $errors) -or
+                    (Get-DmWorkflowField $safety 'kind').value -cnotin $script:DmWorkflowPlayerKinds -or
+                    (Get-DmWorkflowField $safety 'kind').value -cne $kind -or
+                    (Get-DmWorkflowField $safety 'sourceBoundary').value -cne (Get-DmWorkflowField $deliverable 'intendedBoundary').value -or
+                    (Get-DmWorkflowField $safety 'checkedVersion').value -isnot [string] -or
+                    (Get-DmWorkflowField $safety 'checkedVersion').value -cnotmatch $script:DmWorkflowHashPattern -or
+                    $safetyVersion -cne (Get-DmWorkflowField $safety 'checkedVersion').value -or
+                    $passed -isnot [bool]) {
+                    Add-DmWorkflowValidationError $errors 'playerSafety does not match the delivery boundary.'
+                    $valid = $false
+                }
+                else {
+                    if ($passed -and ($deliverableStatus -cne 'available' -or
+                            $safeContentField.value -isnot [string] -or
+                            -not (Test-DmWorkflowContent $safeContentField.value 'safeContent' $errors))) {
+                        Add-DmWorkflowValidationError $errors 'A passing player-safety result requires complete safeContent.'
+                        $valid = $false
+                    }
+                    elseif (-not $passed -and ($deliverableStatus -cne 'blocked' -or
+                            -not $safeContentField.present -or $null -ne $safeContentField.value)) {
+                        Add-DmWorkflowValidationError $errors 'A failing player-safety result must be blocked and must not return candidate content.'
+                        $valid = $false
+                    }
+                }
+            }
+            elseif ($safeContentField.present -or (Get-DmWorkflowField $deliverable 'safetyVersion').present) {
+                Add-DmWorkflowValidationError $errors 'Player content and safetyVersion require completed player-safety evidence.'
+                $valid = $false
+            }
+        }
+        if ($kind -cin @('preparation', 'session-record-change', 'knowledge-judgment', 'lore-evolution')) {
+            if ($deliverableStatus -ceq 'available' -and $stage -ceq 'prepare' -and
+                -not (Get-DmWorkflowField $deliverable 'preparation').present) {
+                Add-DmWorkflowValidationError $errors 'An available prepare-stage write deliverable requires its preparation result.'
+                $valid = $false
+            }
+            if ((Get-DmWorkflowField $deliverable 'preparation').present -and
+                -not (Test-DmWorkflowPreparationResult (Get-DmWorkflowField $deliverable 'preparation').value $kind $errors)) {
+                $valid = $false
+            }
+            if ((Get-DmWorkflowField $deliverable 'preview').present) {
+                $operationForKind = switch -CaseSensitive ($kind) {
+                    'preparation' { 'session.prepare' }
+                    'session-record-change' { 'session.recap' }
+                    'knowledge-judgment' { 'knowledge.judgment' }
+                    'lore-evolution' { 'lore.evolution' }
+                }
+                if (-not (Test-DmWorkflowPreviewResult (Get-DmWorkflowField $deliverable 'preview').value $operationForKind $errors)) { $valid = $false }
+            }
+            if ($stage -ceq 'preview' -and $deliverableStatus -ceq 'available' -and
+                -not (Get-DmWorkflowField $deliverable 'preview').present) {
+                Add-DmWorkflowValidationError $errors 'An available preview-stage write deliverable requires its preview.'
+                $valid = $false
+            }
+        }
+    }
+    $operationResultIds = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+    foreach ($operationResult in $operations) {
+        if (-not (Test-DmWorkflowExactRecord $operationResult @('deliverableId', 'operation', 'result', 'targetStates') `
+                    @('deliverableId', 'operation', 'result', 'targetStates') 'operation result' $errors)) {
+            $valid = $false
+            continue
+        }
+        $id = (Get-DmWorkflowField $operationResult 'deliverableId').value
+        $operation = (Get-DmWorkflowField $operationResult 'operation').value
+        $runtimeResult = (Get-DmWorkflowField $operationResult 'result').value
+        if (-not $deliverableIds.Contains([string]$id) -or -not $operationResultIds.Add([string]$id) -or
+            $operation -isnot [string] -or $operation -cnotin $script:DmWorkflowOperationIds -or
+            -not $deliverableKinds.ContainsKey([string]$id)) {
+            Add-DmWorkflowValidationError $errors 'Operation result must identify one requested deliverable and registered operation.'
+            $valid = $false
+        }
+        elseif ($deliverableKinds.ContainsKey([string]$id)) {
+            $expectedOperation = switch -CaseSensitive ($deliverableKinds[[string]$id]) {
+                'preparation' { 'session.prepare' }
+                'session-record-change' { 'session.recap' }
+                'knowledge-judgment' { 'knowledge.judgment' }
+                'lore-evolution' { 'lore.evolution' }
+                'handout' { 'player.delivery' }
+                'read-aloud' { 'player.delivery' }
+            }
+            if ($operation -cne $expectedOperation) {
+                Add-DmWorkflowValidationError $errors 'Operation result does not match the deliverable kind.'
+                $valid = $false
+            }
+        }
+        if ($deliverableStatuses.ContainsKey([string]$id) -and $deliverableStatuses[[string]$id] -ceq 'not-attempted') {
+            Add-DmWorkflowValidationError $errors 'A not-attempted deliverable must not contain a runtime operation result.'
+            $valid = $false
+        }
+        if ((Get-DmWorkflowField $runtimeResult 'operation').value -cne $operation -or -not (Test-DmResult -Result $runtimeResult).isValid) {
+            Add-DmWorkflowValidationError $errors 'Operation result does not satisfy the Feature 003 result contract.'
+            $valid = $false
+        }
+        $targetStates = (Get-DmWorkflowField $operationResult 'targetStates').value
+        if (-not (Test-DmWorkflowArray $targetStates)) {
+            Add-DmWorkflowValidationError $errors 'operationResult.targetStates must be an ordered array.'
+            $valid = $false
+            continue
+        }
+        $wireTargets = @($runtimeResult.changedTargets) + @($runtimeResult.unchangedTargets)
+        if ($targetStates.Count -ne $wireTargets.Count) {
+            Add-DmWorkflowValidationError $errors 'targetStates must adapt every Feature 003 target exactly once.'
+            $valid = $false
+        }
+        $wireByPath = [System.Collections.Generic.Dictionary[string, object]]::new([System.StringComparer]::Ordinal)
+        foreach ($wireTarget in $wireTargets) {
+            if ($wireTarget -is [System.Management.Automation.PSCustomObject] -and $wireTarget.path -is [string]) {
+                $wireByPath[$wireTarget.path] = $wireTarget
+            }
+        }
+        foreach ($targetState in $targetStates) {
+            if (-not (Test-DmWorkflowExactRecord $targetState @('identity', 'path', 'state', 'message') `
+                        @('identity', 'path', 'state', 'message') 'target state' $errors) -or
+                -not (Test-DmWorkflowIdentity (Get-DmWorkflowField $targetState 'identity').value 'target state identity' $errors) -or
+                -not (Test-DmWorkflowPath (Get-DmWorkflowField $targetState 'path').value 'target state path' $errors) -or
+                (Get-DmWorkflowField $targetState 'state').value -cnotin $script:DmWorkflowTargetStates -or
+                -not (Test-DmWorkflowIdentity (Get-DmWorkflowField $targetState 'message').value 'target state message' $errors)) {
+                Add-DmWorkflowValidationError $errors 'operationResult contains an invalid target state.'
+                $valid = $false
+            }
+            else {
+                $path = (Get-DmWorkflowField $targetState 'path').value
+                $wireTarget = $null
+                if (-not $wireByPath.TryGetValue([string]$path, [ref]$wireTarget)) {
+                    Add-DmWorkflowValidationError $errors 'targetStates must refer to a Feature 003 result target.'
+                    $valid = $false
+                }
+                else {
+                    $expectedState = switch -CaseSensitive ([string]$wireTarget.outcome) {
+                        'written' { 'applied' }
+                        'deleted' { 'applied' }
+                        'unchanged' { 'unchanged' }
+                        'conflict' { 'failed' }
+                        'failed' { 'failed' }
+                        'not attempted' { 'remaining' }
+                        default { $null }
+                    }
+                    if ((Get-DmWorkflowField $targetState 'state').value -cne $expectedState) {
+                        Add-DmWorkflowValidationError $errors 'targetStates state does not match its Feature 003 outcome.'
+                        $valid = $false
+                    }
+                    [void]$wireByPath.Remove([string]$path)
+                }
+            }
+        }
+        if ($wireByPath.Count -gt 0) {
+            Add-DmWorkflowValidationError $errors 'targetStates omitted one or more Feature 003 targets.'
+            $valid = $false
+        }
+    }
+    foreach ($blocked in $blockedItems) {
+        $kind = (Get-DmWorkflowField $blocked 'kind').value
+        $fields = if ($kind -ceq 'dependency') {
+            @('kind', 'deliverableId', 'dependencyId', 'dependencyStatus', 'message')
+        }
+        else { @('kind', 'deliverableId', 'completionCode', 'message') }
+        if ($kind -cnotin @('dependency', 'deliverable') -or
+            -not (Test-DmWorkflowExactRecord $blocked $fields $fields 'blocked item' $errors)) {
+            Add-DmWorkflowValidationError $errors 'WorkflowResult contains an invalid blocked-item variant.'
+            $valid = $false
+            continue
+        }
+        foreach ($field in @('deliverableId', 'message')) {
+            if (-not (Test-DmWorkflowIdentity (Get-DmWorkflowField $blocked $field).value "blocked item $field" $errors)) { $valid = $false }
+        }
+        if (-not $deliverableIds.Contains([string](Get-DmWorkflowField $blocked 'deliverableId').value)) { $valid = $false }
+        if ($kind -ceq 'dependency' -and (
+                (Get-DmWorkflowField $blocked 'dependencyStatus').value -cnotin @('blocked', 'failed', 'not-attempted') -or
+                -not (Test-DmWorkflowIdentity (Get-DmWorkflowField $blocked 'dependencyId').value 'dependencyId' $errors))) {
+            Add-DmWorkflowValidationError $errors 'Dependency blocked item has an invalid direct dependency.'
+            $valid = $false
+        }
+        if ($kind -ceq 'deliverable' -and (Get-DmWorkflowField $blocked 'completionCode').value -isnot [string]) {
+            Add-DmWorkflowValidationError $errors 'Deliverable blocked item requires a completion code.'
+            $valid = $false
+        }
+    }
+    foreach ($conflict in $conflicts) {
+        if (-not (Test-DmWorkflowExactRecord $conflict @('kind', 'identities', 'paths', 'message') `
+                    @('kind', 'identities', 'paths', 'message') 'conflict' $errors) -or
+            -not (Test-DmWorkflowIdentity (Get-DmWorkflowField $conflict 'kind').value 'conflict kind' $errors) -or
+            -not (Test-DmWorkflowStringArray (Get-DmWorkflowField $conflict 'identities').value 'conflict identities' $errors 1) -or
+            -not (Test-DmWorkflowArray (Get-DmWorkflowField $conflict 'paths').value) -or
+            -not (Test-DmWorkflowIdentity (Get-DmWorkflowField $conflict 'message').value 'conflict message' $errors)) {
+            Add-DmWorkflowValidationError $errors 'WorkflowResult contains an invalid conflict record.'
+            $valid = $false
+        }
+        else {
+            foreach ($path in (Get-DmWorkflowField $conflict 'paths').value) {
+                if (-not (Test-DmWorkflowPath $path 'conflict path' $errors)) { $valid = $false }
+            }
+        }
+    }
+    if (($status -ceq 'complete' -and $unsuccessful -gt 0) -or
+        ($status -ceq 'partially completed' -and ($successful -eq 0 -or $unsuccessful -eq 0)) -or
+        ($status -ceq 'blocked' -and ($successful -gt 0 -or $unsuccessful -eq 0))) {
+        Add-DmWorkflowValidationError $errors 'WorkflowResult overallStatus does not match its deliverable states.'
+        $valid = $false
+    }
+    if ($valid -and $errors.Count -eq 0) {
+        $failedExists = $unsuccessful -gt 0
+        foreach ($deliverable in $deliverables) {
+            $state = (Get-DmWorkflowField $deliverable 'status').value
+            $partial = (Get-DmWorkflowField $deliverable 'isPartialCompletion').value
+            $expectedPartial = $state -cin @('available', 'applied', 'unchanged') -and $failedExists
+            if ($partial -ne $expectedPartial) {
+                Add-DmWorkflowValidationError $errors 'Deliverable isPartialCompletion does not match aggregate completion.'
+                $valid = $false
+            }
+        }
+    }
     [pscustomobject][ordered]@{ isValid = ($valid -and $errors.Count -eq 0); errors = [string[]]$errors.ToArray() }
+}
+
+function Get-DmWorkflowAggregateStatus {
+    <#
+    .SYNOPSIS
+    Computes the closed aggregate status from ordered deliverable states.
+    .PARAMETER Deliverables
+    Ordered workflow deliverable result records.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Deliverables)
+    $successful = 0
+    $unsuccessful = 0
+    foreach ($deliverable in $Deliverables) {
+        $status = if ($deliverable -is [System.Collections.IDictionary]) {
+            $deliverable.status
+        }
+        elseif ($deliverable -is [System.Management.Automation.PSCustomObject]) {
+            (Get-DmWorkflowField $deliverable 'status').value
+        }
+        else { $null }
+        if ($status -cin @('available', 'applied', 'unchanged')) { $successful++ }
+        elseif ($status -cin @('blocked', 'failed', 'not-attempted')) { $unsuccessful++ }
+        else { throw [System.ArgumentException]::new('Every deliverable result requires a closed workflow status.') }
+    }
+    if ($successful -gt 0 -and $unsuccessful -eq 0) { 'complete' }
+    elseif ($successful -gt 0) { 'partially completed' }
+    elseif ($unsuccessful -gt 0) { 'blocked' }
+    else { throw [System.ArgumentException]::new('Deliverable results must contain at least one result.') }
+}
+
+function New-DmWorkflowBlockedItem {
+    <#
+    .SYNOPSIS
+    Creates one of the two exact closed blocked-item variants.
+    .PARAMETER Kind
+    Dependency or deliverable blocked-item variant.
+    .PARAMETER DeliverableId
+    Identity of the blocked deliverable.
+    .PARAMETER DependencyId
+    Direct dependency identity for dependency variants.
+    .PARAMETER DependencyStatus
+    Terminal status of the direct dependency.
+    .PARAMETER CompletionCode
+    Feature 003 or workflow completion code.
+    .PARAMETER Message
+    Non-secret actionable diagnostic.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][ValidateSet('dependency', 'deliverable')][string]$Kind,
+        [Parameter(Mandatory)][string]$DeliverableId,
+        [string]$DependencyId,
+        [ValidateSet('blocked', 'failed', 'not-attempted')][string]$DependencyStatus,
+        [string]$CompletionCode,
+        [Parameter(Mandatory)][string]$Message
+    )
+    $item = if ($Kind -ceq 'dependency') {
+        [pscustomobject][ordered]@{
+            kind = 'dependency'
+            deliverableId = $DeliverableId
+            dependencyId = $DependencyId
+            dependencyStatus = $DependencyStatus
+            message = $Message
+        }
+    }
+    else {
+        [pscustomobject][ordered]@{
+            kind = 'deliverable'
+            deliverableId = $DeliverableId
+            completionCode = $CompletionCode
+            message = $Message
+        }
+    }
+    $check = Test-DmWorkflowResult -WorkflowResult ([pscustomobject][ordered]@{
+        workflowRequestId = 'blocked-item-validation'
+        stage = 'prepare'
+        overallStatus = 'blocked'
+        deliverables = @([pscustomobject][ordered]@{ deliverableId = $DeliverableId; kind = 'preparation'; status = 'blocked'; message = $Message; isPartialCompletion = $false })
+        operationResults = @()
+        blockedItems = @($item)
+        conflicts = @()
+    })
+    if (-not $check.isValid) { throw [System.ArgumentException]::new('Invalid blocked item: ' + ($check.errors -join '; ')) }
+    $item
+}
+
+function Get-DmWorkflowDependencyDiagnostics {
+    <#
+    .SYNOPSIS
+    Emits one direct blocked-item diagnostic for every unsatisfied direct dependency.
+    .PARAMETER DeliverableId
+    Identity of the dependent deliverable.
+    .PARAMETER Dependencies
+    Ordered direct dependency identities.
+    .PARAMETER DependencyStatus
+    Map of known direct dependency statuses.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$DeliverableId,
+        [Parameter(Mandatory)][AllowEmptyCollection()][string[]]$Dependencies,
+        [Parameter(Mandatory)][System.Collections.IDictionary]$DependencyStatus
+    )
+    $diagnostics = [System.Collections.Generic.List[object]]::new()
+    foreach ($dependencyId in $Dependencies) {
+        if (-not $DependencyStatus.Contains($dependencyId) -or
+            $DependencyStatus[$dependencyId] -cin @('blocked', 'failed', 'not-attempted')) {
+            $status = if ($DependencyStatus.Contains($dependencyId)) { [string]$DependencyStatus[$dependencyId] } else { 'blocked' }
+            $diagnostics.Add((New-DmWorkflowBlockedItem -Kind dependency -DeliverableId $DeliverableId `
+                -DependencyId $dependencyId -DependencyStatus $status `
+                -Message 'A direct dependency prevents this deliverable from being attempted.'))
+        }
+    }
+    [object[]]$diagnostics.ToArray()
+}
+
+function New-DmWorkflowOperationRecord {
+    <#
+    .SYNOPSIS
+    Creates one independent runtime operation record.
+    .PARAMETER DeliverableId
+    Matching workflow deliverable identity.
+    .PARAMETER Operation
+    Fixed registered operation identifier.
+    .PARAMETER Result
+    Validated Feature 003 operation result.
+    .PARAMETER TargetStates
+    Workflow-normalized target states.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$DeliverableId,
+        [Parameter(Mandatory)][string]$Operation,
+        [Parameter(Mandatory)][AllowNull()]$Result,
+        [AllowEmptyCollection()][object[]]$TargetStates = @()
+    )
+    if ($Operation -cnotin $script:DmWorkflowOperationIds) {
+        throw [System.ArgumentException]::new('Operation is not registered.')
+    }
+    if (-not (Test-DmWorkflowIdentity $DeliverableId 'deliverableId' ([System.Collections.Generic.List[string]]::new()))) {
+        throw [System.ArgumentException]::new('DeliverableId is invalid.')
+    }
+    $runtimeCheck = Test-DmResult -Result $Result
+    if (-not $runtimeCheck.isValid) {
+        throw [System.ArgumentException]::new('Runtime result is invalid: ' + ($runtimeCheck.errors -join '; '))
+    }
+    [pscustomobject][ordered]@{
+        deliverableId = $DeliverableId
+        operation = $Operation
+        result = $Result
+        targetStates = [object[]]$TargetStates
+    }
+}
+
+function Get-DmWorkflowContextInputs {
+    <#
+    .SYNOPSIS
+    Builds ordered versioned context inputs.
+    .PARAMETER Sources
+    Selected source records.
+    .PARAMETER Targets
+    Ordered target records.
+    .PARAMETER Profile
+    Optional profile context record.
+    .PARAMETER Guidance
+    Optional designated guidance records.
+    .PARAMETER Runtime
+    Shared runtime and resource records.
+    .PARAMETER Provenance
+    Optional provenance records.
+    #>
+    [CmdletBinding()]
+    param(
+        [AllowEmptyCollection()][object[]]$Sources = @(),
+        [AllowEmptyCollection()][object[]]$Targets = @(),
+        [AllowNull()]$Profile,
+        [AllowEmptyCollection()][object[]]$Guidance = @(),
+        [AllowEmptyCollection()][object[]]$Runtime = @(),
+        [AllowEmptyCollection()][object[]]$Provenance = @()
+    )
+    $inputs = [System.Collections.Generic.List[object]]::new()
+    foreach ($source in $Sources) {
+        $identity = [string](Get-DmWorkflowField $source 'identity').value
+        $path = [string](Get-DmWorkflowField $source 'path').value
+        $version = [string](Get-DmWorkflowField $source 'version').value
+        if ([string]::IsNullOrWhiteSpace($identity) -or [string]::IsNullOrWhiteSpace($path) -or [string]::IsNullOrWhiteSpace($version)) {
+            throw [System.ArgumentException]::new('Source context records require identity, path, and version.')
+        }
+        $inputs.Add([pscustomobject][ordered]@{ identity = $identity; path = $path; version = $version })
+    }
+    foreach ($target in $Targets) {
+        $identity = [string](Get-DmWorkflowField $target 'identity').value
+        $path = [string](Get-DmWorkflowField $target 'path').value
+        $version = [string](Get-DmWorkflowField $target 'version').value
+        if ([string]::IsNullOrWhiteSpace($identity) -or [string]::IsNullOrWhiteSpace($path)) {
+            throw [System.ArgumentException]::new('Target context records require identity and path.')
+        }
+        $inputs.Add([pscustomobject][ordered]@{ identity = $identity; path = $path; version = $(if ($version) { $version } else { 'absent' }) })
+    }
+    foreach ($item in @($Profile, $Guidance, $Runtime, $Provenance)) {
+        foreach ($record in @($item)) {
+            if ($null -ne $record) {
+                $identity = [string](Get-DmWorkflowField $record 'identity').value
+                $version = [string](Get-DmWorkflowField $record 'version').value
+                if ([string]::IsNullOrWhiteSpace($identity) -or [string]::IsNullOrWhiteSpace($version)) {
+                    throw [System.ArgumentException]::new('Profile, guidance, runtime, and provenance context requires identity and version.')
+                }
+                $entry = [ordered]@{ identity = $identity; path = ''; version = $version }
+                $pathField = Get-DmWorkflowField $record 'path'
+                if ($pathField.present -and $pathField.value) { $entry.path = [string]$pathField.value }
+                $inputs.Add([pscustomobject]$entry)
+            }
+        }
+    }
+    [object[]]$inputs.ToArray()
+}
+
+function Get-DmWorkflowPreparationId {
+    <#
+    .SYNOPSIS
+    Creates an operation-local deterministic preparation identity.
+    .PARAMETER Operation
+    Fixed operation identifier.
+    .PARAMETER Vault
+    Canonical authorized vault identity.
+    .PARAMETER Campaign
+    Explicit campaign identity.
+    .PARAMETER Group
+    Explicit group identity.
+    .PARAMETER ContextInputs
+    Ordered observed input versions.
+    .PARAMETER Targets
+    Ordered target records.
+    .PARAMETER Arguments
+    Operation-specific arguments.
+    .PARAMETER Runtime
+    Shared runtime and resource records.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Operation,
+        [Parameter(Mandatory)][string]$Vault,
+        [Parameter(Mandatory)][string]$Campaign,
+        [Parameter(Mandatory)][string]$Group,
+        [AllowEmptyCollection()][object[]]$ContextInputs = @(),
+        [AllowEmptyCollection()][object[]]$Targets = @(),
+        [AllowNull()]$Arguments,
+        [AllowEmptyCollection()][object[]]$Runtime = @()
+    )
+    $payload = [ordered]@{
+        operation = $Operation
+        vault = $Vault
+        campaign = $Campaign
+        group = $Group
+        contextInputs = [object[]]$ContextInputs
+        targets = [object[]]$Targets
+        arguments = $Arguments
+        runtime = [object[]]$Runtime
+    }
+    $json = ConvertTo-DmJcsJson $payload
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try {
+        $bytes = $sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($json))
+        'sha256:' + (($bytes | ForEach-Object { $_.ToString('x2') }) -join '')
+    }
+    finally { $sha.Dispose() }
+}
+
+function Get-DmWorkflowSourceRelevance {
+    <#
+    .SYNOPSIS
+    Creates the exact source-relevance classification record.
+    .PARAMETER OperationId
+    Operation requesting the source.
+    .PARAMETER CandidateRef
+    Identity or explicit reference of the candidate source.
+    .PARAMETER SelectionBasis
+    Proposed source-selection basis.
+    .PARAMETER RequestOrder
+    Zero-based stable request order.
+    .PARAMETER BasisEvidence
+    Optional evidence supporting the selection basis.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$OperationId,
+        [Parameter(Mandatory)][string]$CandidateRef,
+        [Parameter(Mandatory)][string]$SelectionBasis,
+        [int]$RequestOrder = 0,
+        [AllowNull()]$BasisEvidence
+    )
+    $allowed = @('explicit-dm-path', 'confirmed-profile-mapping', 'confirmed-guidance-mapping', 'exact-request-identity', 'unambiguous-direct-relationship')
+    $established = $SelectionBasis -cin $allowed
+    $record = [ordered]@{
+        operation_id = $OperationId
+        candidate_ref = $CandidateRef
+        classification = $(if ($established) { 'established' } else { 'unestablished' })
+        request_order = $RequestOrder
+        blocking = $(-not $established)
+    }
+    if ($established) { $record.selection_basis = $SelectionBasis }
+    if ($null -ne $BasisEvidence) { $record.basis_evidence = $BasisEvidence }
+    if (-not $established) { $record.diagnostic_code = 'AMBIGUOUS_CONTEXT' }
+    [pscustomobject]$record
+}
+
+function Test-DmWorkflowRevalidation {
+    <#
+    .SYNOPSIS
+    Compares workflow snapshots and checks any supplied approval at a checkpoint.
+    .DESCRIPTION
+    Requires exact equality for operation context, ordered inputs, targets,
+    dependencies, runtime, provenance, and output boundary. Apply always
+    requires explicit approval for the exact current preview.
+    .PARAMETER Before
+    Complete snapshot captured when the workflow proposal was prepared.
+    .PARAMETER Observed
+    Complete fresh snapshot collected immediately before the checkpoint.
+    .PARAMETER Approval
+    Exact preview identity and explicit approval evidence, when required.
+    .PARAMETER Preview
+    Freshly regenerated preview being presented for approval or application.
+    .PARAMETER Checkpoint
+    Workflow access, apply, or delivery boundary being revalidated.
+    .PARAMETER ApprovalRequired
+    Explicitly requires approval even when the checkpoint is not apply.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][System.Collections.IDictionary]$Before,
+        [Parameter(Mandatory)][System.Collections.IDictionary]$Observed,
+        [AllowNull()]$Approval,
+        [AllowNull()]$Preview,
+        [ValidateSet('access', 'apply', 'delivery')][string]$Checkpoint = 'access',
+        [switch]$ApprovalRequired
+    )
+    $keys = @(
+        'operation', 'vault', 'campaign', 'group', 'context', 'contextInputs',
+        'sources', 'targets', 'dependencies', 'runtime', 'provenance', 'boundary'
+    )
+    foreach ($key in $keys) {
+        if (-not $Before.Contains($key) -or -not $Observed.Contains($key) -or
+            (ConvertTo-DmJcsJson $Before[$key]) -cne (ConvertTo-DmJcsJson $Observed[$key])) {
+            return [pscustomobject][ordered]@{ valid = $false; code = 'TARGET_CONFLICT'; message = 'Revalidation found a changed workflow context or target.' }
+        }
+    }
+    $mustBeApproved = $ApprovalRequired.IsPresent -or $Checkpoint -ceq 'apply' -or
+        ($Checkpoint -ceq 'delivery' -and $null -ne $Preview -and [bool](Get-DmWorkflowField $Preview 'requiresApproval').value)
+    if ($mustBeApproved -and ($null -eq $Preview -or $null -eq $Approval)) {
+        return [pscustomobject][ordered]@{ valid = $false; code = 'CONFIRMATION_REQUIRED'; message = 'Explicit approval for the exact current preview is required.' }
+    }
+    if ($null -ne $Preview -or $null -ne $Approval) {
+        if ($null -eq $Preview -or $null -eq $Approval) {
+            return [pscustomobject][ordered]@{ valid = $false; code = 'CONFIRMATION_REQUIRED'; message = 'Approval does not bind the exact current preview.' }
+        }
+        $previewId = (Get-DmWorkflowField $Approval 'previewId').value
+        $approvedId = (Get-DmWorkflowField $Approval 'approvedPreviewId').value
+        $previewIdentity = (Get-DmWorkflowField $Preview 'previewId').value
+        $evidence = (Get-DmWorkflowField $Approval 'approvalEvidence').value
+        $evidenceFields = Get-DmWorkflowFieldNames $evidence
+        $approvedAt = (Get-DmWorkflowField $evidence 'approvedAt').value
+        $actor = (Get-DmWorkflowField $evidence 'actor').value
+        $parsed = [datetimeoffset]::MinValue
+        if ($previewId -isnot [string] -or $previewId -cne $approvedId -or $previewId -cne $previewIdentity -or
+            $evidenceFields.Count -ne 2 -or @($evidenceFields | Where-Object { $_ -cnotin @('actor', 'approvedAt') }).Count -gt 0 -or
+            -not (Test-DmWorkflowIdentity $actor 'approval actor' ([System.Collections.Generic.List[string]]::new())) -or
+            $approvedAt -isnot [string] -or
+            $approvedAt -cnotmatch '\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z\z' -or
+            -not [datetimeoffset]::TryParse($approvedAt, [Globalization.CultureInfo]::InvariantCulture,
+                [Globalization.DateTimeStyles]::AssumeUniversal, [ref]$parsed) -or $parsed -gt [datetimeoffset]::UtcNow) {
+            return [pscustomobject][ordered]@{ valid = $false; code = 'CONFIRMATION_REQUIRED'; message = 'Approval does not bind the exact current preview.' }
+        }
+    }
+    [pscustomobject][ordered]@{ valid = $true; code = $null; message = "Workflow context is fresh at the $Checkpoint checkpoint." }
+}
+
+function Invoke-DmWorkflowRevalidation {
+    <#
+    .SYNOPSIS
+    Runs an immediate workflow freshness check before a protected checkpoint.
+    .DESCRIPTION
+    Runs the exact comparison against a snapshot freshly obtained by the
+    caller. Any missing, changed, or unapproved input blocks the operation.
+    .PARAMETER Before
+    Complete snapshot captured when the workflow proposal was prepared.
+    .PARAMETER Observed
+    Complete fresh snapshot collected immediately before the checkpoint.
+    .PARAMETER Checkpoint
+    Workflow access, apply, or delivery boundary being revalidated.
+    .PARAMETER Approval
+    Exact preview identity and explicit approval evidence, when required.
+    .PARAMETER Preview
+    Freshly regenerated preview being presented for approval or application.
+    .PARAMETER ApprovalRequired
+    Explicitly requires approval even when the checkpoint is not apply.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][System.Collections.IDictionary]$Before,
+        [Parameter(Mandatory)][System.Collections.IDictionary]$Observed,
+        [ValidateSet('access', 'apply', 'delivery')][string]$Checkpoint = 'access',
+        [AllowNull()]$Approval,
+        [AllowNull()]$Preview,
+        [switch]$ApprovalRequired
+    )
+    Test-DmWorkflowRevalidation -Before $Before -Observed $Observed -Approval $Approval -Preview $Preview `
+        -Checkpoint $Checkpoint -ApprovalRequired:$ApprovalRequired
+}
+
+function New-DmWorkflowContradiction {
+    <#
+    .SYNOPSIS
+    Creates a neutral unresolved contradiction record.
+    .PARAMETER Identity
+    Stable contradiction identity.
+    .PARAMETER Accounts
+    Ordered unchanged versioned source accounts.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Identity,
+        [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Accounts
+    )
+    $normalizedAccounts = [System.Collections.Generic.List[object]]::new()
+    foreach ($account in $Accounts) {
+        $record = [pscustomobject][ordered]@{
+            identity = [string](Get-DmWorkflowField $account 'identity').value
+            path = [string](Get-DmWorkflowField $account 'path').value
+            version = [string](Get-DmWorkflowField $account 'version').value
+        }
+        $normalizedAccounts.Add($record)
+    }
+    [pscustomobject][ordered]@{
+        identity = $Identity
+        accounts = [object[]]$normalizedAccounts.ToArray()
+        relation = 'unresolved'
+        state = 'deferred'
+        sourcesUnchanged = $true
+        resolutionRequired = $true
+    }
+}
+
+function Get-DmWorkflowAggregateCompletion {
+    <#
+    .SYNOPSIS
+    Separates safe deliverables from blocked or failed deliverables.
+    .PARAMETER Deliverables
+    Ordered deliverable completion records.
+    #>
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Deliverables)
+    $safe = [System.Collections.Generic.List[object]]::new()
+    $blocked = [System.Collections.Generic.List[object]]::new()
+    foreach ($deliverable in $Deliverables) {
+        $status = [string](Get-DmWorkflowField $deliverable 'status').value
+        if ($status -cin @('available', 'applied', 'unchanged')) { $safe.Add($deliverable) }
+        elseif ($status -cin @('blocked', 'failed', 'not-attempted')) { $blocked.Add($deliverable) }
+        else { throw [System.ArgumentException]::new('Unknown deliverable completion state.') }
+    }
+    [pscustomobject][ordered]@{
+        safeDeliverables = [object[]]$safe.ToArray()
+        blockedDeliverables = [object[]]$blocked.ToArray()
+        overallStatus = $(if ($safe.Count -gt 0 -and $blocked.Count -gt 0) { 'partially completed' } elseif ($safe.Count -gt 0) { 'complete' } else { 'blocked' })
+    }
+}
+
+function ConvertTo-DmWorkflowTargetStates {
+    <#
+    .SYNOPSIS
+    Maps Feature 003 target outcomes to workflow target states without altering the wire result.
+    .PARAMETER Result
+    Validated Feature 003 operation result.
+    .PARAMETER TargetIdentities
+    Ordered map from vault-relative target path to its workflow identity.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][AllowNull()]$Result,
+        [Parameter(Mandatory)][System.Collections.IDictionary]$TargetIdentities
+    )
+    $resultCheck = Test-DmResult -Result $Result
+    if (-not $resultCheck.isValid) {
+        throw [System.ArgumentException]::new('Result does not satisfy the Feature 003 result contract.')
+    }
+    $states = [System.Collections.Generic.List[object]]::new()
+    $wireTargets = @($Result.changedTargets) + @($Result.unchangedTargets)
+    if ($TargetIdentities.Count -ne $wireTargets.Count) {
+        throw [System.ArgumentException]::new('TargetIdentities must map every Feature 003 result target exactly once.')
+    }
+    $uniqueIdentities = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+    foreach ($path in $TargetIdentities.Keys) {
+        if ($path -isnot [string] -or -not (Test-DmWorkflowPath $path 'target path' ([System.Collections.Generic.List[string]]::new())) -or
+            -not (Test-DmWorkflowText $TargetIdentities[$path]) -or -not $uniqueIdentities.Add([string]$TargetIdentities[$path])) {
+            throw [System.ArgumentException]::new('TargetIdentities must contain unique explicit identities for safe vault-relative paths.')
+        }
+    }
+    foreach ($pair in @(
+            @{ items = $Result.changedTargets; state = 'applied'; message = 'Target was applied.' },
+            @{ items = $Result.unchangedTargets; state = $null; message = $null })) {
+        foreach ($target in $pair.items) {
+            $path = [string]$target.path
+            if (-not $TargetIdentities.Contains($path) -or -not (Test-DmWorkflowText $TargetIdentities[$path])) {
+                throw [System.ArgumentException]::new('Every result target must have one explicit workflow identity.')
+            }
+            $state = $pair.state
+            $message = $pair.message
+            if ($null -eq $state) {
+                switch -CaseSensitive ($target.outcome) {
+                    'unchanged' { $state = 'unchanged'; $message = 'Target already matched the reviewed content.' }
+                    'conflict' { $state = 'failed'; $message = 'Target conflicted with the reviewed state.' }
+                    'failed' { $state = 'failed'; $message = 'Target operation failed.' }
+                    'not attempted' { $state = 'remaining'; $message = 'Target was not attempted after an earlier failure.' }
+                    default { throw [System.ArgumentException]::new('Result contains an unmappable target outcome.') }
+                }
+            }
+            $states.Add([pscustomobject][ordered]@{
+                identity = [string]$TargetIdentities[$path]
+                path = $path
+                state = $state
+                message = $message
+            })
+        }
+    }
+    [object[]]$states.ToArray()
 }
 
 function New-DmWorkflowResult {
@@ -1432,4 +2454,4 @@ if ($null -eq (Get-DmOperation -Name 'player.delivery')) {
         -RequiresCampaignGroup -Description 'Evaluates a bounded, read-only player-facing deliverable.'
 }
 
-Export-ModuleMember -Function Test-DmWorkflowRequest, Test-DmWorkflowResult, New-DmWorkflowResult
+Export-ModuleMember -Function Test-DmWorkflowRequest, Test-DmWorkflowResult, Get-DmWorkflowAggregateStatus, Get-DmWorkflowAggregateCompletion, New-DmWorkflowBlockedItem, Get-DmWorkflowDependencyDiagnostics, New-DmWorkflowOperationRecord, Get-DmWorkflowContextInputs, Get-DmWorkflowPreparationId, Get-DmWorkflowSourceRelevance, Test-DmWorkflowRevalidation, Invoke-DmWorkflowRevalidation, New-DmWorkflowContradiction, ConvertTo-DmWorkflowTargetStates, New-DmWorkflowResult

@@ -248,6 +248,211 @@ function Get-DmPreviewDigest {
     'sha256:' + (Get-DmSha256Hex -Bytes ([System.Text.UTF8Encoding]::new($false, $true).GetBytes($canonical)))
 }
 
+function New-DmWorkflowChangePreview {
+    <#
+    .SYNOPSIS
+    Creates a deterministic preview for one session-workflow operation.
+    .DESCRIPTION
+    The digest binds the complete workflow context and proposal, including
+    ordered targets and inputs, runtime, provenance, and output boundary. The
+    returned preview contains a detached snapshot suitable for review.
+    .PARAMETER Operation
+    One supported session-workflow write operation.
+    .PARAMETER Context
+    Exact vault, campaign, group, and other operation context being reviewed.
+    .PARAMETER Targets
+    Ordered target identities and their reviewed metadata.
+    .PARAMETER ProposedContent
+    Complete operation-specific content proposed for the targets.
+    .PARAMETER SourceOrReason
+    Ordered source references or explicit DM reasons for the change.
+    .PARAMETER Scope
+    Deterministic description of the affected scope or outcome.
+    .PARAMETER Uncertainty
+    Ordered uncertainty statements that remain relevant to review.
+    .PARAMETER Conflicts
+    Ordered conflict records relevant to the proposal.
+    .PARAMETER ReviewedVersions
+    Ordered versions of the targets reviewed for this proposal.
+    .PARAMETER ReviewedDependencyVersions
+    Ordered versions of runtime and other dependencies used to build the preview.
+    .PARAMETER Inputs
+    Ordered versioned source and context inputs used to prepare the proposal.
+    .PARAMETER RuntimeVersion
+    Runtime/resource identity used to construct the preview.
+    .PARAMETER Provenance
+    Applicable session provenance or explicit non-session provenance.
+    .PARAMETER Boundary
+    Output boundary and audience constraints applicable to the change.
+    .PARAMETER RequiresApproval
+    Whether this operation requires later explicit DM approval.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Operation,
+        [Parameter(Mandatory)]$Context,
+        [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Targets,
+        [Parameter(Mandatory)]$ProposedContent,
+        [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$SourceOrReason,
+        [Parameter(Mandatory)][string]$Scope,
+        [Parameter(Mandatory)][AllowEmptyCollection()][string[]]$Uncertainty,
+        [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Conflicts,
+        [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$ReviewedVersions,
+        [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$ReviewedDependencyVersions,
+        [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Inputs,
+        [Parameter(Mandatory)][string]$RuntimeVersion,
+        [AllowNull()]$Provenance,
+        [AllowNull()]$Boundary,
+        [Parameter(Mandatory)][bool]$RequiresApproval
+    )
+
+    if ($Operation -cnotin @('session.prepare', 'session.recap', 'knowledge.judgment', 'lore.evolution')) {
+        throw [System.ArgumentException]::new('Workflow preview operation is not a write operation.')
+    }
+    if ([string]::IsNullOrWhiteSpace($Scope) -or [string]::IsNullOrWhiteSpace($RuntimeVersion)) {
+        throw [System.ArgumentException]::new('Workflow preview scope and runtime version are required.')
+    }
+    $binding = [pscustomobject][ordered]@{
+        contractVersion = 'dm-workflow-preview-v1'
+        operation = $Operation
+        context = $Context
+        targets = [object[]]$Targets
+        proposedContent = $ProposedContent
+        sourceOrReason = [object[]]$SourceOrReason
+        scope = $Scope
+        uncertainty = [string[]]$Uncertainty
+        conflicts = [object[]]$Conflicts
+        reviewedVersions = [object[]]$ReviewedVersions
+        reviewedDependencyVersions = [object[]]$ReviewedDependencyVersions
+        inputs = [object[]]$Inputs
+        runtimeVersion = $RuntimeVersion
+        provenance = $Provenance
+        boundary = $Boundary
+        requiresApproval = $RequiresApproval
+    }
+    $canonical = ConvertTo-DmJcsJson -Value $binding
+    $previewId = 'sha256:' + (Get-DmSha256Hex -Bytes ([System.Text.UTF8Encoding]::new($false, $true).GetBytes($canonical)))
+    $snapshot = ConvertFrom-Json -InputObject $canonical -AsHashtable -NoEnumerate -Depth 100
+    [pscustomobject][ordered]@{
+        previewId = $previewId
+        requiresApproval = $RequiresApproval
+        targets = [object[]]$snapshot.targets
+        reviewedVersions = [object[]]$snapshot.reviewedVersions
+        reviewedDependencyVersions = [object[]]$snapshot.reviewedDependencyVersions
+        proposal = [pscustomobject][ordered]@{
+            operation = $Operation
+            scope = $Scope
+            sourceOrReason = [object[]]$snapshot.sourceOrReason
+            uncertainty = [string[]]$snapshot.uncertainty
+            conflicts = [object[]]$snapshot.conflicts
+            proposedContent = $snapshot.proposedContent
+        }
+    }
+}
+
+function Test-DmWorkflowApprovalBinding {
+    <#
+    .SYNOPSIS
+    Verifies explicit approval against a freshly regenerated workflow preview.
+    .DESCRIPTION
+    Rebuilds the digest from the current proposal and rejects changed preview
+    content, context, targets, inputs, runtime, provenance, or boundary.
+    .PARAMETER Preview
+    Preview shown for review and presented with the later approval.
+    .PARAMETER Approval
+    Exact preview identity, approved identity, and explicit approval evidence.
+    .PARAMETER Operation
+    Operation identity being regenerated and approved.
+    .PARAMETER Context
+    Current exact operation context.
+    .PARAMETER Targets
+    Current ordered targets and their identities.
+    .PARAMETER ProposedContent
+    Current complete operation-specific proposal.
+    .PARAMETER SourceOrReason
+    Current ordered source references or explicit reasons.
+    .PARAMETER Scope
+    Current deterministic scope or outcome description.
+    .PARAMETER Uncertainty
+    Current ordered uncertainty statements.
+    .PARAMETER Conflicts
+    Current ordered conflict records.
+    .PARAMETER ReviewedVersions
+    Current ordered target versions.
+    .PARAMETER ReviewedDependencyVersions
+    Current ordered dependency versions.
+    .PARAMETER Inputs
+    Current ordered versioned source and context inputs.
+    .PARAMETER RuntimeVersion
+    Current runtime/resource identity.
+    .PARAMETER Provenance
+    Current applicable provenance.
+    .PARAMETER Boundary
+    Current output boundary and audience constraints.
+    .PARAMETER RequiresApproval
+    Current approval classification.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)]$Preview,
+        [Parameter(Mandatory)]$Approval,
+        [Parameter(Mandatory)][string]$Operation,
+        [Parameter(Mandatory)]$Context,
+        [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Targets,
+        [Parameter(Mandatory)]$ProposedContent,
+        [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$SourceOrReason,
+        [Parameter(Mandatory)][string]$Scope,
+        [Parameter(Mandatory)][AllowEmptyCollection()][string[]]$Uncertainty,
+        [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Conflicts,
+        [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$ReviewedVersions,
+        [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$ReviewedDependencyVersions,
+        [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Inputs,
+        [Parameter(Mandatory)][string]$RuntimeVersion,
+        [AllowNull()]$Provenance,
+        [AllowNull()]$Boundary,
+        [Parameter(Mandatory)][bool]$RequiresApproval
+    )
+    $failure = [pscustomobject][ordered]@{
+        valid = $false
+        code = 'CONFIRMATION_REQUIRED'
+        message = 'Approval does not bind the exact current workflow preview.'
+    }
+    try {
+        $fields = if ($Approval -is [System.Collections.IDictionary]) { @($Approval.Keys) }
+        elseif ($Approval -is [System.Management.Automation.PSCustomObject]) { @($Approval.PSObject.Properties.Name) }
+        else { @() }
+        if ($fields.Count -ne 3 -or @($fields | Where-Object { $_ -cnotin @('previewId', 'approvedPreviewId', 'approvalEvidence') }).Count -gt 0) { return $failure }
+        $evidence = $Approval.approvalEvidence
+        $evidenceFields = if ($evidence -is [System.Collections.IDictionary]) { @($evidence.Keys) }
+        elseif ($evidence -is [System.Management.Automation.PSCustomObject]) { @($evidence.PSObject.Properties.Name) }
+        else { @() }
+        if ($evidenceFields.Count -ne 2 -or @($evidenceFields | Where-Object { $_ -cnotin @('actor', 'approvedAt') }).Count -gt 0 -or
+            $evidence.actor -isnot [string] -or [string]::IsNullOrWhiteSpace([string]$evidence.actor) -or
+            ([string]$evidence.actor).Length -gt 256 -or
+            @(([string]$evidence.actor).ToCharArray() | Where-Object { [int]$_ -lt 0x20 -or ([int]$_ -ge 0x7f -and [int]$_ -le 0x9f) }).Count -gt 0 -or
+            [string]$evidence.approvedAt -cnotmatch '\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z\z') { return $failure }
+        $approvedAt = [datetimeoffset]::MinValue
+        if (-not [datetimeoffset]::TryParse([string]$evidence.approvedAt, [Globalization.CultureInfo]::InvariantCulture,
+                [Globalization.DateTimeStyles]::AssumeUniversal, [ref]$approvedAt) -or $approvedAt -gt [datetimeoffset]::UtcNow) { return $failure }
+        $freshParameters = [ordered]@{
+            Operation = $Operation; Context = $Context; Targets = $Targets; ProposedContent = $ProposedContent
+            SourceOrReason = $SourceOrReason; Scope = $Scope; Uncertainty = $Uncertainty; Conflicts = $Conflicts
+            ReviewedVersions = $ReviewedVersions; ReviewedDependencyVersions = $ReviewedDependencyVersions
+            Inputs = $Inputs; RuntimeVersion = $RuntimeVersion; Provenance = $Provenance; Boundary = $Boundary
+            RequiresApproval = $RequiresApproval
+        }
+        $fresh = New-DmWorkflowChangePreview @freshParameters
+        $expectedJson = ConvertTo-DmJcsJson -Value $fresh
+        $actualJson = ConvertTo-DmJcsJson -Value $Preview
+        if ([string]$Approval.previewId -cne [string]$fresh.previewId -or
+            [string]$Approval.approvedPreviewId -cne [string]$fresh.previewId -or
+            [string]$Preview.previewId -cne [string]$fresh.previewId -or
+            $actualJson -cne $expectedJson) { return $failure }
+        [pscustomobject][ordered]@{ valid = $true; code = $null; message = 'Approval binds the exact current workflow preview.' }
+    }
+    catch { $failure }
+}
+
 function New-DmChangeEntryResult {
     <#
     .SYNOPSIS
@@ -299,6 +504,61 @@ function New-DmChangeEntryResult {
         }
     }
     New-DmEntryPointResult @arguments
+}
+
+function Test-DmPreparationApprovalExemption {
+    <#
+    .SYNOPSIS
+    Classifies whether a session.prepare write may omit later approval.
+    .DESCRIPTION
+    The exemption requires exactly one explicitly requested preparation-note
+    target, an existing authorized location, tentative-only complete effect,
+    no continuity change, and no folder or reorganization effect.
+    .PARAMETER Operation
+    Fixed operation identifier.
+    .PARAMETER Targets
+    Ordered explicit target records.
+    .PARAMETER ExistingTarget
+    Whether the exactly requested target already exists.
+    .PARAMETER ProposedContent
+    Complete proposed preparation content.
+    .PARAMETER ContinuityChanging
+    Whether the complete effect changes confirmed history, lore, knowledge,
+    user edits, or run plans.
+    .PARAMETER StructuralEffect
+    Whether the effect creates folders, moves, deletes, converts, or reorganizes.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Operation,
+        [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Targets,
+        [Parameter(Mandatory)][bool]$ExistingTarget,
+        [Parameter(Mandatory)]$ProposedContent,
+        [Parameter(Mandatory)][bool]$ContinuityChanging,
+        [Parameter(Mandatory)][bool]$StructuralEffect
+    )
+    $qualifying = $Operation -ceq 'session.prepare' -and $Targets.Count -eq 1 -and
+        $ExistingTarget -and -not $ContinuityChanging -and -not $StructuralEffect
+    if ($qualifying) {
+        $target = $Targets[0]
+        $identity = if ($target -is [System.Collections.IDictionary]) { $target.identity }
+            elseif ($target -is [System.Management.Automation.PSCustomObject]) { $target.identity }
+            else { $null }
+        $qualifying = $identity -ceq 'preparation-note'
+        if ($ProposedContent -is [System.Collections.IDictionary]) {
+            $status = $ProposedContent.status
+        }
+        elseif ($ProposedContent -is [System.Management.Automation.PSCustomObject]) {
+            $status = $ProposedContent.status
+        }
+        else { $status = $null }
+        $qualifying = $qualifying -and $status -ceq 'tentative'
+    }
+    [pscustomobject][ordered]@{
+        qualifies = [bool]$qualifying
+        requiresApproval = -not $qualifying
+        reason = $(if ($qualifying) { 'One tentative preparation note is the complete local effect.' } else { 'The complete effect is broader or uncertain and requires approval.' })
+    }
 }
 
 function Get-DmChangeClassification {
@@ -442,12 +702,6 @@ function Get-DmChangePlan {
     $targets = [string[]]$request.targets
     $operation = [string]$request.operation
     $workflowUpsert = $operation -cin @('session.prepare', 'session.recap', 'knowledge.judgment', 'lore.evolution')
-    if ($workflowUpsert) {
-        $result = New-DmChangeEntryResult -Operation $operation -State Blocked -Code 'OPERATION_FAILED' -Targets $targets -UnchangedTargets $targets `
-            -RemainingWork @('Complete the session workflow orchestration and approval safeguards before retrying.') `
-            -Message 'The session workflow write path is not yet implemented.'
-        return [pscustomobject][ordered]@{ ok = $false; code = 'OPERATION_FAILED'; result = $result; plan = @() }
-    }
     $registration = Get-DmOperation -Name $operation
     if ($null -eq $registration -or $null -eq $registration.builder) {
         $result = New-DmChangeEntryResult -Operation $operation -State Blocked -Code 'INVALID_REQUEST' -Targets $targets `
@@ -818,4 +1072,4 @@ function Invoke-DmPreview {
     }
 }
 
-Export-ModuleMember -Function ConvertTo-DmJcsJson, Get-DmRuntimeVersion, Get-DmPreviewDigest, Get-DmChangeClassification, Get-DmArticleAuthoringInputTargets, Get-DmChangePlan, New-DmChangeEntryResult, Invoke-DmPreview
+Export-ModuleMember -Function ConvertTo-DmJcsJson, Get-DmRuntimeVersion, Get-DmPreviewDigest, New-DmWorkflowChangePreview, Test-DmWorkflowApprovalBinding, Test-DmPreparationApprovalExemption, Get-DmChangeClassification, Get-DmArticleAuthoringInputTargets, Get-DmChangePlan, New-DmChangeEntryResult, Invoke-DmPreview

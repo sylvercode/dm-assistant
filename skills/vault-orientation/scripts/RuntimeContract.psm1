@@ -9,6 +9,8 @@ Set-StrictMode -Version Latest
 $script:DmContractVersion = '1'
 
 $script:DmCompletionStatuses = @('complete', 'not completed', 'partially completed')
+$script:DmDeliverableStates = @('available', 'applied', 'unchanged', 'blocked', 'failed', 'not-attempted')
+$script:DmAggregateStates = @('complete', 'partially completed', 'blocked')
 
 $script:DmCompletionCodes = [System.Collections.Specialized.OrderedDictionary]::new([System.StringComparer]::Ordinal)
 foreach ($entry in @(
@@ -53,6 +55,26 @@ function Get-DmContractVersion {
     [OutputType([string])]
     param()
     $script:DmContractVersion
+}
+
+function Get-DmDeliverableState {
+    <#
+    .SYNOPSIS
+    Returns the closed workflow deliverable states.
+    #>
+    [CmdletBinding()]
+    param()
+    [string[]]$script:DmDeliverableStates
+}
+
+function Get-DmAggregateState {
+    <#
+    .SYNOPSIS
+    Returns the closed workflow aggregate states.
+    #>
+    [CmdletBinding()]
+    param()
+    [string[]]$script:DmAggregateStates
 }
 
 function Get-DmCompletionStatus {
@@ -614,4 +636,4 @@ function Test-DmResult {
     & $finish
 }
 
-Export-ModuleMember -Function Get-DmContractVersion, Get-DmCompletionStatus, Get-DmCompletionCode, Test-DmVaultRelativeText, Test-DmSafeText, Test-DmSafeDiagnosticValue, New-DmTargetRecord, New-DmResult, New-DmEntryPointResult, New-DmBlockedResult, Test-DmResult, New-DmGateOutcome, New-DmEvidence
+Export-ModuleMember -Function Get-DmContractVersion, Get-DmDeliverableState, Get-DmAggregateState, Get-DmCompletionStatus, Get-DmCompletionCode, Test-DmVaultRelativeText, Test-DmSafeText, Test-DmSafeDiagnosticValue, New-DmTargetRecord, New-DmResult, New-DmEntryPointResult, New-DmBlockedResult, Test-DmResult, New-DmGateOutcome, New-DmEvidence
