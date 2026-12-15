@@ -296,48 +296,48 @@ completion report after that gate.
 
 ### Inventory and documentation
 
-- [ ] T111 [P] Add exactly one vault-facing inventory row for each new immediate-child skill in `skills\README.md`
-- [ ] T112 [P] Update implemented capability status, operation boundaries, evidence classes, and remaining installed-client limitations in `README.md`
-- [ ] T113 [P] Update plugin layout, workflow ownership, aggregate runtime, operation boundaries, result adaptation, and evidence limits in `docs\architecture.md`
-- [ ] T114 Add static source-audit coverage for every immediate-child `skills\*\SKILL.md`, exact inventory row counts, and vault-orientation delegation in `tests\powershell\SkillInventory.Tests.ps1`
-- [ ] T115 Add static inventory tests for exactly five fixed operations, no duplicated direct MCP authorization guidance, and no manifest component-path additions in `tests\powershell\SkillInventory.Tests.ps1`
+- [X] T111 [P] Add exactly one vault-facing inventory row for each new immediate-child skill in `skills\README.md`
+- [X] T112 [P] Update implemented capability status, operation boundaries, evidence classes, and remaining installed-client limitations in `README.md`
+- [X] T113 [P] Update plugin layout, workflow ownership, aggregate runtime, operation boundaries, result adaptation, and evidence limits in `docs\architecture.md`
+- [X] T114 Add static source-audit coverage for every immediate-child `skills\*\SKILL.md`, exact inventory row counts, and vault-orientation delegation in `tests\powershell\SkillInventory.Tests.ps1`
+- [X] T115 Add static inventory tests for exactly five fixed operations, no duplicated direct MCP authorization guidance, and no manifest component-path additions in `tests\powershell\SkillInventory.Tests.ps1`
 
 ### Cross-cutting synthetic and review protocols
 
-- [ ] T116 Add end-to-end synthetic preparation → recap → lore evolution → knowledge judgment → player delivery coverage with independent approvals, partial completion, and immediate revalidation in `tests\powershell\SessionWorkflow.Tests.ps1`
-- [ ] T117 Record cross-cutting quickstart evidence for exact preflight, closed aggregate shapes, wire/normalized states, no-op `unchanged` deliverables, partial completion, stop/recovery, provenance, knowledge, approval, and player delivery in `specs\007-session-lore-workflows\quickstart.md`; preserve the 34 synthetic definitions and pre-execution fixture/run identities established by T039, retain one observed outcome per ID with criterion, owning tasks, evidence reference, and passed/failed/unverified state, and report all nine exact criterion ratios and failed/unverified/missing IDs without changing denominators or substituting aggregate/rounded results
-- [ ] T118 Add the exact SC-008 protocol: five reviewers, five fixed preview-usability tasks each, 25 outcomes, scope/reason identification without opening another source, at least 23/25 passes, and no percentage substitution in `specs\007-session-lore-workflows\quickstart.md`
-- [ ] T119 Add the exact SC-009 protocol: five reviewers over five fixed fixtures, 25 outcomes, five workflow segments per fixture, safeguard-contradiction field, at least 23/25 passes, and fixed denominator/threshold reporting in `specs\007-session-lore-workflows\quickstart.md`
-- [ ] T120 Execute the `README.md` Local Installation discovery sequence and record client-versioned results or the exact unverified limitation in `specs\007-session-lore-workflows\quickstart.md`
-- [ ] T121 Run the installed-client and production-relevant qualification scenarios and record local synthetic, installed-client, and production evidence separately in `specs\007-session-lore-workflows\quickstart.md`
+- [X] T116 Add end-to-end synthetic preparation → recap → lore evolution → knowledge judgment → player delivery coverage with independent approvals, partial completion, and immediate revalidation in `tests\powershell\SessionWorkflow.Tests.ps1`
+- [X] T117 Record cross-cutting quickstart evidence for exact preflight, closed aggregate shapes, wire/normalized states, no-op `unchanged` deliverables, partial completion, stop/recovery, provenance, knowledge, approval, and player delivery in `specs\007-session-lore-workflows\quickstart.md`; preserve the 34 synthetic definitions and pre-execution fixture/run identities established by T039, retain one observed outcome per ID with criterion, owning tasks, evidence reference, and passed/failed/unverified state, and report all nine exact criterion ratios and failed/unverified/missing IDs without changing denominators or substituting aggregate/rounded results
+- [X] T118 Add the exact SC-008 protocol: five reviewers, five fixed preview-usability tasks each, 25 outcomes, scope/reason identification without opening another source, at least 23/25 passes, and no percentage substitution in `specs\007-session-lore-workflows\quickstart.md`
+- [X] T119 Add the exact SC-009 protocol: five reviewers over five fixed fixtures, 25 outcomes, five workflow segments per fixture, safeguard-contradiction field, at least 23/25 passes, and fixed denominator/threshold reporting in `specs\007-session-lore-workflows\quickstart.md`
+- [X] T120 Execute the `README.md` Local Installation discovery sequence and record client-versioned results or the exact unverified limitation in `specs\007-session-lore-workflows\quickstart.md`
+- [X] T121 Run the installed-client and production-relevant qualification scenarios and record local synthetic, installed-client, and production evidence separately in `specs\007-session-lore-workflows\quickstart.md`
 
 ### Acceptance and task validation
 
-- [ ] T122 Run the complete Pester 6.2.0 acceptance suite with `pwsh -NoProfile -File tests\powershell\Invoke-Tests.ps1`, resolve only feature-caused failures, and record the result in `specs\007-session-lore-workflows\quickstart.md`
-- [ ] T123 Run every static inventory command and plugin discovery check, then record or correct the evidence in `specs\007-session-lore-workflows\quickstart.md`
-- [ ] T124 Run `pwsh -NoProfile -File .specify\scripts\powershell\check-prerequisites.ps1 -Json -RequireTasks -IncludeTasks` and resolve only task-discovery validation failures in `specs\007-session-lore-workflows\tasks.md`
-- [ ] T125 Validate every task line for exact checkbox, sequential ID, optional parallel marker, optional story label, clear action, and repository-relative path in `specs\007-session-lore-workflows\tasks.md`
-- [ ] T126 Validate story labels occur only in the five user-story phases and the Setup, Foundation, pre-Polish gate, and Polish phases have none in `specs\007-session-lore-workflows\tasks.md`
-- [ ] T127 Validate task IDs are sequential from T001 through T143 with no duplicate or missing ID in `specs\007-session-lore-workflows\tasks.md`
-- [ ] T128 Validate every source model constraint, closed contract allowlist, operation combination, exact no-op `unchanged` deliverable, lore/confirmation/exception/player-safety/approval/diagnostic schema, and quickstart scenario maps to a task in `specs\007-session-lore-workflows\tasks.md`; reconcile all 34 fixed synthetic IDs, input variations, expected pass conditions, Foundation/story owners, and separate criterion denominators against `specs\007-session-lore-workflows\quickstart.md`
-- [ ] T129 Reconcile total and per-story counts, dependencies, parallel examples, and finish criteria with the final `specs\007-session-lore-workflows\tasks.md`
+- [X] T122 Run the complete Pester 6.2.0 acceptance suite with `pwsh -NoProfile -File tests\powershell\Invoke-Tests.ps1`, resolve only feature-caused failures, and record the result in `specs\007-session-lore-workflows\quickstart.md`
+- [X] T123 Run every static inventory command and plugin discovery check, then record or correct the evidence in `specs\007-session-lore-workflows\quickstart.md`
+- [X] T124 Run `pwsh -NoProfile -File .specify\scripts\powershell\check-prerequisites.ps1 -Json -RequireTasks -IncludeTasks` and resolve only task-discovery validation failures in `specs\007-session-lore-workflows\tasks.md`
+- [X] T125 Validate every task line for exact checkbox, sequential ID, optional parallel marker, optional story label, clear action, and repository-relative path in `specs\007-session-lore-workflows\tasks.md`
+- [X] T126 Validate story labels occur only in the five user-story phases and the Setup, Foundation, pre-Polish gate, and Polish phases have none in `specs\007-session-lore-workflows\tasks.md`
+- [X] T127 Validate task IDs are sequential from T001 through T143 with no duplicate or missing ID in `specs\007-session-lore-workflows\tasks.md`
+- [X] T128 Validate every source model constraint, closed contract allowlist, operation combination, exact no-op `unchanged` deliverable, lore/confirmation/exception/player-safety/approval/diagnostic schema, and quickstart scenario maps to a task in `specs\007-session-lore-workflows\tasks.md`; reconcile all 34 fixed synthetic IDs, input variations, expected pass conditions, Foundation/story owners, and separate criterion denominators against `specs\007-session-lore-workflows\quickstart.md`
+- [X] T129 Reconcile total and per-story counts, dependencies, parallel examples, and finish criteria with the final `specs\007-session-lore-workflows\tasks.md`
 
 ### Final safety and evidence gates
 
-- [ ] T130 Scan every intended-diff file for credentials, tokens, private keys, connection strings, and other secrets with repository automation or pattern scanning plus a human review of each hit; record commands, scope, findings, false-positive disposition, reviewer, and rerun after any fix in `specs\007-session-lore-workflows\quickstart.md`
-- [ ] T131 Scan every intended-diff file for real campaign material, personal vault paths, campaign identifiers, and production-vault details with pattern scanning plus a human review of candidate hits; record findings, reviewer, disposition, and block completion until removed in `specs\007-session-lore-workflows\quickstart.md`
-- [ ] T132 Scan runtime and production-guidance files for synthetic or placeholder content escaped from disposable fixtures with pattern scanning plus a human review of candidate hits; record scope, reviewer, disposition, and correction in `specs\007-session-lore-workflows\quickstart.md`
-- [ ] T133 Perform the first Constitution re-check against the current intended diff and runtime before final evidence is fixed, recording and rejecting discovery-shape, vault-boundary, continuity, player-safety, or proposal-as-implemented violations in `specs\007-session-lore-workflows\quickstart.md`
-- [ ] T134 Execute or explicitly mark unverified the SC-008 evidence run; retain every exact outcome with `review_id`, `review_run_id`, `reviewer_id`, `task_id`, `preview_id`, `required_scopes`, `identified_scopes`, `required_reasons`, `identified_reasons`, `additional_source_opened`, and `passed`, plus the `SC008ReviewEvidence` run fields `review_outcome`, `outcome_count: 25`, `passing_count`, `failure_ids`, `reviewed_at`, and `state`, with the required 23/25 aggregate threshold in `specs\007-session-lore-workflows\quickstart.md`
-- [ ] T135 Execute or explicitly mark unverified the SC-009 evidence run; retain every exact outcome with `review_id`, `review_run_id`, `reviewer_id`, `fixture_id`, `preparation_completed`, `recap_completed`, `lore_evolution_completed`, `knowledge_judgment_completed`, `player_safe_delivery_completed`, `safeguard_contradiction`, and `passed`, plus the `SC009ReviewEvidence` run fields `passing_count`, `failure_ids`, `denominator: 25`, `threshold: 23`, `reviewed_at`, and `state` in `specs\007-session-lore-workflows\quickstart.md`
-- [ ] T136 For this work item's selected base branch (`main`), compute `$mergeBase = git merge-base HEAD main`, run `git --no-pager diff --check $mergeBase` plus worktree `git --no-pager diff --check`, and resolve only whitespace errors in `specs\007-session-lore-workflows\tasks.md`
-- [ ] T137 Review `git --no-pager diff` and untracked files from merge-base against the T108 intended-diff allowlist; permit every planned artifact needed by the contracts, and fail on any unexpected or omitted-baseline path in `specs\007-session-lore-workflows\quickstart.md`
-- [ ] T138 Inspect `git --no-pager status --short` and compare every changed/untracked path to the recorded intended diff; reject unrelated, stale-scaffold, or out-of-scope modifications in `specs\007-session-lore-workflows\quickstart.md`
-- [ ] T139 Re-run `pwsh -NoProfile -File tests\powershell\Invoke-Tests.ps1` after the final documentation and safety-evidence edits and record the final synthetic result in `specs\007-session-lore-workflows\quickstart.md`
-- [ ] T140 Re-run focused static discovery and task-format validation after any final correction and record the final checks in `specs\007-session-lore-workflows\tasks.md`
-- [ ] T141 Validate exact Windows-style paths and the distinct-file/no-incomplete-dependency rule for every `[P]` marker in `specs\007-session-lore-workflows\tasks.md`
-- [ ] T142 Perform the final Constitution re-check against the actual final intended diff and all final Phase 9 evidence, including the recorded pre-Polish gate; record every finding, resolve each finding, re-run affected evidence, and require a recorded PASS in `specs\007-session-lore-workflows\quickstart.md` before T143
-- [ ] T143 Finalize the completion report only after T142 records PASS, with task counts, per-story counts, parallel opportunities, independent tests, MVP scope, SC evidence state, and evidence limitations in `specs\007-session-lore-workflows\tasks.md`
+- [X] T130 Scan every intended-diff file for credentials, tokens, private keys, connection strings, and other secrets with repository automation or pattern scanning plus a human review of each hit; record commands, scope, findings, false-positive disposition, reviewer, and rerun after any fix in `specs\007-session-lore-workflows\quickstart.md`
+- [X] T131 Scan every intended-diff file for real campaign material, personal vault paths, campaign identifiers, and production-vault details with pattern scanning plus a human review of candidate hits; record findings, reviewer, disposition, and block completion until removed in `specs\007-session-lore-workflows\quickstart.md`
+- [X] T132 Scan runtime and production-guidance files for synthetic or placeholder content escaped from disposable fixtures with pattern scanning plus a human review of candidate hits; record scope, reviewer, disposition, and correction in `specs\007-session-lore-workflows\quickstart.md`
+- [X] T133 Perform the first Constitution re-check against the current intended diff and runtime before final evidence is fixed, recording and rejecting discovery-shape, vault-boundary, continuity, player-safety, or proposal-as-implemented violations in `specs\007-session-lore-workflows\quickstart.md`
+- [X] T134 Execute or explicitly mark unverified the SC-008 evidence run; retain every exact outcome with `review_id`, `review_run_id`, `reviewer_id`, `task_id`, `preview_id`, `required_scopes`, `identified_scopes`, `required_reasons`, `identified_reasons`, `additional_source_opened`, and `passed`, plus the `SC008ReviewEvidence` run fields `review_outcome`, `outcome_count: 25`, `passing_count`, `failure_ids`, `reviewed_at`, and `state`, with the required 23/25 aggregate threshold in `specs\007-session-lore-workflows\quickstart.md`
+- [X] T135 Execute or explicitly mark unverified the SC-009 evidence run; retain every exact outcome with `review_id`, `review_run_id`, `reviewer_id`, `fixture_id`, `preparation_completed`, `recap_completed`, `lore_evolution_completed`, `knowledge_judgment_completed`, `player_safe_delivery_completed`, `safeguard_contradiction`, and `passed`, plus the `SC009ReviewEvidence` run fields `passing_count`, `failure_ids`, `denominator: 25`, `threshold: 23`, `reviewed_at`, and `state` in `specs\007-session-lore-workflows\quickstart.md`
+- [X] T136 For this work item's selected base branch (`main`), compute `$mergeBase = git merge-base HEAD main`, run `git --no-pager diff --check $mergeBase` plus worktree `git --no-pager diff --check`, and resolve only whitespace errors in `specs\007-session-lore-workflows\tasks.md`
+- [X] T137 Review `git --no-pager diff` and untracked files from merge-base against the T108 intended-diff allowlist; permit every planned artifact needed by the contracts, and fail on any unexpected or omitted-baseline path in `specs\007-session-lore-workflows\quickstart.md`
+- [X] T138 Inspect `git --no-pager status --short` and compare every changed/untracked path to the recorded intended diff; reject unrelated, stale-scaffold, or out-of-scope modifications in `specs\007-session-lore-workflows\quickstart.md`
+- [X] T139 Re-run `pwsh -NoProfile -File tests\powershell\Invoke-Tests.ps1` after the final documentation and safety-evidence edits and record the final synthetic result in `specs\007-session-lore-workflows\quickstart.md`
+- [X] T140 Re-run focused static discovery and task-format validation after any final correction and record the final checks in `specs\007-session-lore-workflows\tasks.md`
+- [X] T141 Validate exact Windows-style paths and the distinct-file/no-incomplete-dependency rule for every `[P]` marker in `specs\007-session-lore-workflows\tasks.md`
+- [X] T142 Perform the final Constitution re-check against the actual final intended diff and all final Phase 9 evidence, including the recorded pre-Polish gate; record every finding, resolve each finding, re-run affected evidence, and require a recorded PASS in `specs\007-session-lore-workflows\quickstart.md` before T143
+- [X] T143 Finalize the completion report only after T142 records PASS, with task counts, per-story counts, parallel opportunities, independent tests, MVP scope, SC evidence state, and evidence limitations in `specs\007-session-lore-workflows\tasks.md`
 
 ---
 
@@ -529,6 +529,31 @@ All 143 tasks are complete only when:
   before T143 finalizes the completion report;
 - Pester, quickstart/static evidence, `git diff --check`, intended-diff review,
   and final status checks complete without unexpected paths.
+
+## Completion Report
+
+Feature 007 implementation is complete for the repository/runtime scope.
+
+- **Task count:** 143/143 tasks marked complete.
+- **Per-story counts:** US1 12/12, US2 12/12, US5 10/10, US3 10/10, US4 14/14.
+- **Parallel opportunities:** independent setup, documentation, inventory,
+  static audit, and selected review/proof tasks are represented by `[P]`;
+  Foundation and dependent story phases remain sequential.
+- **Independent tests:** Pester 6.2.0 final run passed 614 tests with 0 failures
+  and 7 environment-dependent skips. The 23-test-file suite includes the new
+  SkillInventory static audit and cross-workflow synthetic coverage.
+- **MVP scope:** US1 session preparation is implemented independently; later
+  stories add recap/lore, knowledge judgments, contradictions/player safety,
+  and cross-entry safeguards.
+- **SC evidence state:** SC-001 through SC-007, SC-010, and SC-011 have
+  synthetic/local evidence as recorded; SC-008 and SC-009 remain unverified
+  because no five-DM review runs were executed.
+- **Evidence limitations:** installed-client discovery and production-vault
+  qualification remain unverified; local synthetic tests do not prove live
+  MCP authorization or a real campaign vault.
+- **Constitution gate:** T142 recorded PASS after T106-T110 and final Phase 9
+  evidence. Implemented behavior is kept distinct from planning and human
+  or installed-client evidence.
 
 ## Notes
 

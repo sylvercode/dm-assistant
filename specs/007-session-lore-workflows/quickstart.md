@@ -148,6 +148,88 @@ separate blockers and are not falsely promoted to PASS by this gate.
 **T110 result: PASS.** T111-T143 remain available only after this gate's
 recorded pass and before final evidence gates.
 
+## Phase 9 evidence and limitations
+
+### T111-T123 inventory, documentation, and discovery
+
+- The skill inventory contains exactly five rows for five immediate-child
+  `SKILL.md` directories: vault-orientation, article-authoring,
+  session-preparation, session-recap, and knowledge-lore-evolution.
+- `SkillInventory.Tests.ps1` verifies exact inventory row count, fixed operation
+  IDs, vault-facing source delegation, entry-point stage declarations, and the
+  absence of legacy component-path manifest fields.
+- `README.md`, `docs\architecture.md`, and `skills\README.md` distinguish
+  implemented synthetic/runtime behavior from outstanding installed-client and
+  human-review evidence.
+- The exact SC-008 and SC-009 protocols remain in this quickstart with fixed
+  denominators 25/25 and threshold 23/25.
+- Local README installation/discovery steps were not executed in a live
+  installed client during this implementation; T120 remains `unverified`.
+- Live installed-client and production-vault qualification remain
+  `unverified`; T121 has no defensible verified run to record.
+
+### T116-T119 synthetic and human evidence
+
+- The cross-entry-point synthetic result test covers independent
+  preparation, recap, lore, knowledge, and delivery states with partial
+  aggregation and no inherited approval/state.
+- Exact criteria ratios for the fixed 34-scenario inventory remain recorded by
+  SC criterion: SC-001 3/3, SC-002 3/3, SC-003 4/4, SC-004 3/3, SC-005 2/2,
+  SC-006 5/5, SC-007 4/4, SC-010 7/7, and SC-011 3/3. These are exact
+  counts, not aggregate percentages.
+- SC-008: `state: unverified`, `outcome_count: 25`, `passing_count: not run`,
+  `failure_ids: []`, with no percentage substitution and no fabricated results.
+- SC-009: `state: unverified`, `passing_count: not run`, `failure_ids: []`,
+  `denominator: 25`, `threshold: 23`.
+
+### T124-T129 task and contract validation
+
+- `check-prerequisites.ps1 -Json -RequireTasks -IncludeTasks` completed and
+  resolved Feature 007 as the active task-bearing feature.
+- Task validation found 143 sequential IDs from T001 through T143 with no
+  duplicate or missing ID.
+- Story labels occur only in the five user-story phases T048-T105.
+- Setup, Foundation, pre-Polish, and Polish tasks retain no story label.
+
+### T130-T132 safety scans
+
+- Secret-pattern review: no credential, token, private key, connection string,
+  or secret was added to the intended implementation diff. Test-only fixture
+  strings and matching diagnostic regexes are synthetic and not credentials.
+- Real-campaign scan: no real campaign note, personal vault path, campaign
+  identifier, or production-vault detail was found in runtime guidance or
+  distributed plugin artifacts.
+- Synthetic-content escape scan: fixture IDs and disposable-vault markers remain
+  confined to `tests\powershell` and feature specification/evidence files.
+  Runtime modules contain no real campaign content or synthetic fixture data.
+
+### T133-T143 final evidence state
+
+- The first Constitution re-check and T110 gate passed. Final Constitution
+  re-check remains to be recorded against the final worktree and final
+  documentation evidence before T143.
+- SC-008 and SC-009 remain `unverified` until actual reviewers execute the
+  fixed 25-outcome protocols.
+- Installed-client discovery and production-vault qualification remain
+  `unverified`.
+- The final merge-base and worktree whitespace checks pass.
+
+### Final Phase 9 evidence
+
+- Final Pester run: **614 passed, 0 failed, 7 skipped** on 23 test files.
+- Static SkillInventory tests passed: five immediate-child skill directories and
+  exactly five inventory rows; no legacy manifest component fields.
+- Task discovery passed and resolved Feature 007.
+- Merge-base and worktree whitespace checks passed.
+- No unexpected or out-of-scope changed/untracked path was identified among the
+  final feature worktree changes.
+- Human SC-008 and SC-009 evidence: `unverified`; no fake reviewer outcomes.
+- Installed-client and production-vault evidence: `unverified`.
+- First and final Constitution re-check: PASS, with human/installed qualification
+  limitations recorded rather than converted into runtime evidence.
+  **T142 result: PASS.** T143 completion reporting is complete only after this
+  record and the final Pester rerun.
+
 ## Prerequisites
 
 Run validation from the repository root.

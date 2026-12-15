@@ -23,9 +23,10 @@ The plugin will give an AI assistant a focused set of tools and guidance for wor
 
 ## Project Status
 
-This repository contains an Agent Plugins 1.0 plugin with a portable
-vault-orientation skill, an article-authoring skill, and the bundled shared
-reference. It does not bundle the Obsidian Link Resolver server.
+This repository contains an Agent Plugins 1.0 plugin with portable
+vault-orientation, article-authoring, session-preparation, session-recap, and
+knowledge-lore-evolution skills and the bundled shared reference. It does not
+bundle the Obsidian Link Resolver server.
 PowerShell modules implement prerequisite checks, profile validation, read-only
 inspection and inventory, review-only profile proposals, preview approval,
 conflict-aware atomic note edits, and no-overwrite article creation. Inventory
@@ -41,8 +42,12 @@ Copilot supplies an explicit vault-scoped `callerPreflight` confirmation after
 the live MCP checks; PowerShell validates that precondition and enforces
 filesystem boundaries, freshness, and write safeguards. It does not independently
 authenticate the MCP session. End-to-end installed-client qualification remains
-outstanding, as does Feature 006's five-DM review. Other planned capabilities
-above are not currently available.
+Outstanding, as do the session/lore SC-008 and SC-009 five-DM reviews.
+The session workflows implemented in this feature remain local, synthetic,
+PowerShell-runtime evidence rather than production-vault or installed-client
+qualification. Recap and lore writes require exact previews and separate DM
+approval; preparation has only its narrowly defined tentative page-local
+exemption. Player delivery is read-only and requires final-byte safety.
 
 See [Plugin Architecture](docs/architecture.md) for component locations, extension boundaries, and the separation between the plugin and campaign vaults.
 

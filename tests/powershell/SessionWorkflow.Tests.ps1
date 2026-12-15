@@ -364,6 +364,21 @@ Describe 'Workflow preview and immediate revalidation' {
 }
 
 Describe 'WorkflowRequest closed schema and dependency validation' {
+    It 'returns one independent end-to-end synthetic cross-workflow result set' {
+        $runId = New-DmSyntheticRunId
+        $preparation = [ordered]@{ deliverableId = 'preparation'; kind = 'preparation'; status = 'available'; message = 'Tentative preparation.'; isPartialCompletion = $false }
+        $recap = [ordered]@{ deliverableId = 'recap'; kind = 'session-record-change'; status = 'blocked'; message = 'Stale recap approval.'; isPartialCompletion = $false }
+        $lore = [ordered]@{ deliverableId = 'lore'; kind = 'lore-evolution'; status = 'unchanged'; message = 'Lore already matched.'; isPartialCompletion = $false }
+        $knowledge = [ordered]@{ deliverableId = 'knowledge'; kind = 'knowledge-judgment'; status = 'available'; message = 'Knowledge proposal remains independent.'; isPartialCompletion = $false }
+        $delivery = [ordered]@{ deliverableId = 'delivery'; kind = 'handout'; status = 'available'; message = 'Final bytes passed safety.'; isPartialCompletion = $false }
+        $status = Get-DmWorkflowAggregateStatus -Deliverables @($preparation, $recap, $lore, $knowledge, $delivery)
+        $status | Should -BeExactly 'partially completed'
+        $completion = Get-DmWorkflowAggregateCompletion -Deliverables @($preparation, $recap, $lore, $knowledge, $delivery)
+        $completion.safeDeliverables.Count | Should -Be 4
+        $completion.blockedDeliverables.Count | Should -Be 1
+        $runId | Should -Match '^syn-run-[0-9a-f-]{36}$'
+    }
+
     It 'blocks every entry point before note access when dependencies are unavailable' {
         $before = Get-TestVaultSnapshot -Path $script:Us5Fixture.Root
         $entries = @(

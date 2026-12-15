@@ -27,9 +27,9 @@ dm-assistant/
 |-- skills/
 |   |-- README.md
 |   |-- article-authoring/
-|   |   |-- SKILL.md
-|   |   |-- scripts/
-|   |   `-- templates/
+|   |-- session-preparation/
+|   |-- session-recap/
+|   |-- knowledge-lore-evolution/
 |   `-- vault-orientation/
 |       |-- SKILL.md
 |       |-- VAULT-REFERENCE.md
@@ -57,7 +57,7 @@ agent definitions.
 | Component | Location | Responsibility |
 | --- | --- | --- |
 | Manifest | `plugin.json` | Plugin identity, version, and distribution metadata. |
-| Portable skills | `skills/<skill-name>/SKILL.md` | Task-specific workflows and any bundled templates or scripts. Each skill must be an immediate child of `skills/`. Vault orientation owns `VAULT-REFERENCE.md`; article authoring activates it for shared safeguards. |
+| Portable skills | `skills/<skill-name>/SKILL.md` | Task-specific workflows and any bundled templates or scripts. Each skill must be an immediate child of `skills/`. Vault orientation owns `VAULT-REFERENCE.md`; article authoring activates it for shared safeguards. Session preparation, recap, and knowledge/lore evolution use shared workflow ownership and independent deliverables. |
 | Copilot agents | `com.github.copilot/agents/<name>.agent.md` | Copilot-specific assistant profiles and orchestration. Keep only agent definitions in this discovery directory. |
 | Skill inventory | `skills/README.md` | Declares every immediate-child skill directory containing `SKILL.md` and classifies each as vault-facing or non-vault-facing. It is contributor documentation, not a plugin component. |
 | MCP integration (future) | `mcp.json` | Register actual tool servers using the Agent Plugins MCP schema. |
