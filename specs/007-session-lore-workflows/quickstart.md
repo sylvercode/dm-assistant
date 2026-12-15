@@ -43,6 +43,111 @@ Checked 2026-12-12 with GitHub CLI and the repository worktree:
 scope. Installed-client and human-review results remain unverified until their
 separate qualification/review work is actually performed.
 
+## Mandatory pre-Polish gate (T106-T110)
+
+### T106 scope and dependency snapshot
+
+Rechecked 2026-12-14 with `gh issue view` and the repository worktree:
+
+- Issue [#9](https://github.com/sylvercode/dm-assistant/issues/9) remains open,
+  with no comments and the same preparation, recap, lore, knowledge,
+  contradiction, player-safety, preview/approval, and dependency scope.
+- The exact dependency snapshot is #2, #3, #4, #7, and #8. All five remain
+  closed, and no newer blocker or changed acceptance decision was found.
+- Issue #9's open state does not replace implementation evidence. This feature
+  remains blocked for the later Phase 9/installed-client and human-evidence
+  gates until those tasks are actually completed.
+
+**T106 result: PASS.**
+
+### T107 blocker contract verification
+
+- #2, shared vault guidance/loading prerequisites: contract and runtime
+  artifacts remain under `specs\001-shared-vault-guidance` and the
+  vault-orientation scripts.
+- #3, vault configuration: contract and profile/runtime artifacts remain
+  implemented under `specs\003-powershell-runtime-safety` and
+  `skills\vault-orientation\scripts`.
+- #4, runtime and safe-operation contracts: the shared result, operation,
+  containment, preview, approval, and atomic-write modules remain available.
+- #7, Resolver integration: resolver contract/artifacts remain available under
+  `specs\004-link-resolver-integration` and the runtime dependency inventory.
+- #8, vault orientation and inventory: skill, inventory entry point, tests, and
+  documentation remain available under `skills\vault-orientation` and
+  `specs\006-vault-orientation-inventory`.
+
+**T107 result: PASS.**
+
+### T108 intended-diff allowlist
+
+The merge-base for this feature was `8c9866a5a6494d665931b6d22452f551b40c5986`.
+The intended implementation allowlist is limited to:
+
+- the three immediate-child workflow skills and entry-point scripts:
+  `skills\session-preparation`, `skills\session-recap`, and
+  `skills\knowledge-lore-evolution`;
+- shared runtime modules directly supporting those workflows:
+  `SessionWorkflow.psm1`, `PlayerSafety.psm1`, `OperationRequest.psm1`,
+  `ChangePreview.psm1`, `ApplyNoteChanges.psm1`, and `RuntimeContract.psm1`;
+- Feature 007 specification, contracts, design, quickstart, and tasks;
+- directly related Pester fixtures/suites in `tests\powershell`, including
+  `SessionWorkflow.Tests.ps1`, `SessionPreparation.Tests.ps1`,
+  `SessionRecap.Tests.ps1`, `KnowledgeLoreEvolution.Tests.ps1`,
+  `TestHelpers.psm1`, and `VaultSelection.Tests.ps1`;
+- directly related skill inventory and architecture/status documentation.
+
+No legacy component-path fields, placeholder hooks, MCP servers, integrations,
+real vault data, credentials, or campaign notes are allowed.
+
+**T108 result: PASS.**
+
+### T109 Foundation evidence
+
+The full Pester 6.2.0 acceptance suite passed on 2026-12-14:
+
+- **610 passed**
+- **0 failed**
+- **7 skipped**
+- 22 test files executed
+
+The skipped cases are the Windows file-symbolic-link cases that require
+Developer Mode or elevation; directory-link and containment cases remain
+covered. The focused workflow evidence also covers request/result schemas,
+operation and target states, preview/approval binding, player safety,
+partial completion, dependency blocking, and cross-entry-point preflight.
+
+Story phases contain representative entry-point integration rather than
+exhaustive replacement of Foundation matrices.
+
+**T109 result: PASS.**
+
+### T110 Constitution and intended-diff review
+
+The merge-base-to-worktree diff was reviewed against Constitution principles
+I-V and the relevant plugin, vault, approval, continuity, player-safety, and
+proposal/evidence constraints:
+
+- **I Plugin architecture:** changes keep the plugin at repository root and
+  place portable skills in immediate child skill folders.
+- **II Vault separation:** workflow scripts require an explicit vault,
+  exact-vault caller preflight, and vault-relative containment.
+- **III Continuity/user control:** contradictions and future intent remain
+  unapplied unless the DM supplies a fresh direction; campaign plans and
+  existing content are not rewritten automatically.
+- **IV Knowledge/player safety:** preparation remains separate from history;
+  knowledge/lore changes require explicit approval; player delivery is a
+  read-only final-byte check and never returns partial unsafe bytes.
+- **V Proposal/evidence:** planning contracts and runtime results are
+  distinguished; installed-client and human-review evidence remain explicitly
+  unverified, not described as passed.
+
+No secrets, real campaign content, or synthetic-fixture escape were added to
+the implementation diff. Human-review and installed-client qualification are
+separate blockers and are not falsely promoted to PASS by this gate.
+
+**T110 result: PASS.** T111-T143 remain available only after this gate's
+recorded pass and before final evidence gates.
+
 ## Prerequisites
 
 Run validation from the repository root.
