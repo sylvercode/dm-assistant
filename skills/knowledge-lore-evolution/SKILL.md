@@ -24,3 +24,8 @@ group members must not be inferred. Rumor or mistaken-belief status exposes only
 the permitted belief to players, never underlying truth or revealing references.
 A knowledge judgment carries no session provenance or evidence log; direct DM
 authority and a later approved preview are the only applied basis.
+
+Contradictory accounts remain separate and unresolved unless the DM supplies a
+fresh explicit decision and a fresh preview. Player delivery is independent:
+rumors and mistaken beliefs never promote underlying truth, and a blocked or
+failing final-byte check returns no partial unsafe content.

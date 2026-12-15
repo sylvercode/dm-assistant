@@ -50,8 +50,25 @@ $conflicts = [System.Collections.Generic.List[object]]::new()
 foreach ($deliverable in $workflow.deliverables) {
     $operation = [string]$deliverable.operation
     if ($operation -ceq 'player.delivery') {
-        $deliverables.Add([ordered]@{ deliverableId = [string]$deliverable.deliverableId; kind = [string]$deliverable.kind; status = 'blocked'; message = 'No complete player-facing candidate was supplied.'; isPartialCompletion = $false })
-        $blockedItems.Add([ordered]@{ kind = 'deliverable'; deliverableId = [string]$deliverable.deliverableId; completionCode = 'AMBIGUOUS_CONTEXT'; message = 'No complete player-facing candidate was available.' })
+        $request = $deliverable.request
+        $playerRequestCheck = Test-DmPlayerDeliveryRequest -Request $request
+        if (-not $playerRequestCheck.isValid) {
+            $deliverables.Add([ordered]@{ deliverableId = [string]$deliverable.deliverableId; kind = [string]$deliverable.kind; status = 'blocked'; message = 'The player delivery request is invalid.'; isPartialCompletion = $false })
+            $blockedItems.Add([ordered]@{ kind = 'deliverable'; deliverableId = [string]$deliverable.deliverableId; completionCode = 'INVALID_REQUEST'; message = 'Audience, boundary, and sources must match the closed delivery contract.' })
+            continue
+        }
+        $safety = Get-DmPlayerSafetyDecision -Request $request -Kind ([string]$deliverable.kind) `
+            -FinalBytes '' -CandidateSegments @() -VersionedSourceRefs @() `
+            -CandidateComplete $false -BoundaryComplete $false
+        $deliverables.Add([ordered]@{
+            deliverableId = [string]$deliverable.deliverableId
+            kind = [string]$deliverable.kind
+            status = 'blocked'
+            message = 'No complete final-byte player candidate was available.'
+            isPartialCompletion = $false
+            safeContent = $null
+        })
+        $blockedItems.Add([ordered]@{ kind = 'deliverable'; deliverableId = [string]$deliverable.deliverableId; completionCode = [string]$safety.completionCode; message = 'No partial or unsafe player bytes were returned.' })
         continue
     }
     $request = $deliverable.request

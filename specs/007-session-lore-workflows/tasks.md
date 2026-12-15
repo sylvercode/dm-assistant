@@ -246,23 +246,23 @@ while Foundation remains the owner of exhaustive safety matrices.
 
 ### Entry-point integration test
 
-- [ ] T092 [US4] Add representative contradiction plus final-byte player-delivery integration using fixed `SYN-SC005-01` through `SYN-SC005-02` and `SYN-SC006-01` through `SYN-SC006-05` input variations across the affected workflow entry point in `tests\powershell\KnowledgeLoreEvolution.Tests.ps1` and `tests\powershell\SessionWorkflow.Tests.ps1`; wait for T091 and earlier shared-file writers, and reuse Foundation assertions without duplicating exhaustive matrices
+- [X] T092 [US4] Add representative contradiction plus final-byte player-delivery integration using fixed `SYN-SC005-01` through `SYN-SC005-02` and `SYN-SC006-01` through `SYN-SC006-05` input variations across the affected workflow entry point in `tests\powershell/KnowledgeLoreEvolution.Tests.ps1` and `tests\powershell\SessionWorkflow.Tests.ps1`; wait for T091 and earlier shared-file writers, and reuse Foundation assertions without duplicating exhaustive matrices
 
 ### Implementation for User Story 4
 
-- [ ] T093 [US4] Integrate neutral contradiction reporting and affected-dependency blocking without mutating either account in `skills\vault-orientation\scripts\SessionWorkflow.psm1`
-- [ ] T094 [US4] Implement explicit independent `player.delivery` aggregate admission with audience, boundary, source refs, optional knowledge basis, dependencies, and no write lifecycle in `skills\vault-orientation\scripts\SessionWorkflow.psm1`
-- [ ] T095 [US4] Implement bounded handout/read-aloud candidate construction and immediate complete-final-byte evaluation in `skills\vault-orientation\scripts\PlayerSafety.psm1`
-- [ ] T096 [P] [US4] Integrate one independent `player.delivery` result and final safety check into `skills\session-preparation\scripts\Invoke-DmSessionPreparation.ps1`
-- [ ] T097 [P] [US4] Integrate exact read-aloud `player.delivery`, declared dependencies, and final safety checks into `skills\session-recap\scripts\Invoke-DmSessionRecap.ps1`
-- [ ] T098 [P] [US4] Integrate contradiction-aware `player.delivery`, rumor/truth separation, and final safety checks into `skills\knowledge-lore-evolution\scripts\Invoke-DmKnowledgeLoreEvolution.ps1`
-- [ ] T099 [US4] Return player deliverables as `available` with exact safe bytes or blocked/failed with no unsafe bytes and never as applied campaign writes in `skills\vault-orientation\scripts\SessionWorkflow.psm1`
-- [ ] T100 [P] [US4] Document independent bounded handout delivery, exact final-byte checks, and no target/write/approval inheritance in `skills\session-preparation\SKILL.md`
-- [ ] T101 [P] [US4] Document exact read-aloud delivery, declared dependency behavior, and no inherited recap approval in `skills\session-recap\SKILL.md`
-- [ ] T102 [P] [US4] Document contradiction persistence, exact provenance boundaries, rumor/truth separation, and independent player operations in `skills\knowledge-lore-evolution\SKILL.md`
-- [ ] T103 [US4] Validate that a contradiction decision creates a fresh proposal and never reuses the unresolved operation or preview in `skills\vault-orientation\scripts\SessionWorkflow.psm1`
-- [ ] T104 [US4] Run representative contradiction and player-delivery integrations through `tests\powershell\Invoke-Tests.ps1` with `tests\powershell\KnowledgeLoreEvolution.Tests.ps1` and `tests\powershell\SessionWorkflow.Tests.ps1`
-- [ ] T105 [US4] Resolve only US4 entry-point integration failures without duplicating the Foundation final-byte safety matrix in `tests\powershell\KnowledgeLoreEvolution.Tests.ps1` and `tests\powershell\SessionWorkflow.Tests.ps1`
+- [X] T093 [US4] Integrate neutral contradiction reporting and affected-dependency blocking without mutating either account in `skills\vault-orientation\scripts\SessionWorkflow.psm1`
+- [X] T094 [US4] Implement explicit independent `player.delivery` aggregate admission with audience, boundary, source refs, optional knowledge basis, dependencies, and no write lifecycle in `skills\vault-orientation\scripts\SessionWorkflow.psm1`
+- [X] T095 [US4] Implement bounded handout/read-aloud candidate construction and immediate complete-final-byte evaluation in `skills\vault-orientation\scripts\PlayerSafety.psm1`
+- [X] T096 [P] [US4] Integrate one independent `player.delivery` result and final safety check into `skills\session-preparation\scripts\Invoke-DmSessionPreparation.ps1`
+- [X] T097 [P] [US4] Integrate exact read-aloud `player.delivery`, declared dependencies, and final safety checks into `skills\session-recap\scripts\Invoke-DmSessionRecap.ps1`
+- [X] T098 [P] [US4] Integrate contradiction-aware `player.delivery`, rumor/truth separation, and final safety checks into `skills\knowledge-lore-evolution\scripts\Invoke-DmKnowledgeLoreEvolution.ps1`
+- [X] T099 [US4] Return player deliverables as `available` with exact safe bytes or blocked/failed with no unsafe bytes and never as applied campaign writes in `skills\vault-orientation\scripts\SessionWorkflow.psm1`
+- [X] T100 [P] [US4] Document independent bounded handout delivery, exact final-byte checks, and no target/write/approval inheritance in `skills\session-preparation\SKILL.md`
+- [X] T101 [P] [US4] Document exact read-aloud delivery, declared dependency behavior, and no inherited recap approval in `skills\session-recap\SKILL.md`
+- [X] T102 [P] [US4] Document contradiction persistence, exact provenance boundaries, rumor/truth separation, and independent player operations in `skills\knowledge-lore-evolution\SKILL.md`
+- [X] T103 [US4] Validate that a contradiction decision creates a fresh proposal and never reuses the unresolved operation or preview in `skills\vault-orientation\scripts\SessionWorkflow.psm1`
+- [X] T104 [US4] Run representative contradiction and player-delivery integrations through `tests\powershell\Invoke-Tests.ps1` with `tests\powershell\KnowledgeLoreEvolution.Tests.ps1` and `tests\powershell\SessionWorkflow.Tests.ps1`
+- [X] T105 [US4] Resolve only US4 entry-point integration failures without duplicating the Foundation final-byte safety matrix in `tests\powershell\KnowledgeLoreEvolution.Tests.ps1` and `tests\powershell\SessionWorkflow.Tests.ps1`
 
 **Checkpoint**: Conflicts remain unchanged; player-facing content is an
 independent read-only final-byte-checked result that is never reported applied.

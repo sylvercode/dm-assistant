@@ -180,7 +180,21 @@ else {
 }
 
 foreach ($deliverable in @($workflow.deliverables | Where-Object { $_.operation -cin @('lore.evolution', 'knowledge.judgment', 'player.delivery') })) {
-    $deliverables.Add([ordered]@{ deliverableId = [string]$deliverable.deliverableId; kind = $(if ($deliverable.operation -ceq 'player.delivery') { [string]$deliverable.kind } else { [string]$deliverable.kind }); status = 'available'; message = 'Independent deliverable remains outside recap proposal state.'; isPartialCompletion = $false })
+    if ([string]$deliverable.operation -ceq 'player.delivery') {
+        $playerCheck = Test-DmPlayerDeliveryRequest -Request $deliverable.request
+        $deliverables.Add([ordered]@{
+            deliverableId = [string]$deliverable.deliverableId
+            kind = [string]$deliverable.kind
+            status = $(if ($playerCheck.isValid) { 'blocked' } else { 'blocked' })
+            message = 'No complete final-byte player candidate was supplied.'
+            isPartialCompletion = $false
+            safeContent = $null
+        })
+        $blockedItems.Add([ordered]@{ kind = 'deliverable'; deliverableId = [string]$deliverable.deliverableId; completionCode = $(if ($playerCheck.isValid) { 'AMBIGUOUS_CONTEXT' } else { 'INVALID_REQUEST' }); message = 'Player delivery is independent and never inherits recap approval or campaign-write state.' })
+    }
+    else {
+        $deliverables.Add([ordered]@{ deliverableId = [string]$deliverable.deliverableId; kind = [string]$deliverable.kind; status = 'available'; message = 'Independent lore or knowledge deliverable remains outside recap proposal state.'; isPartialCompletion = $false })
+    }
 }
 
 $overall = Get-DmWorkflowAggregateStatus -Deliverables ([object[]]$deliverables.ToArray())

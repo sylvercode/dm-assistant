@@ -2,6 +2,7 @@ Import-Module -Name (Join-Path -Path $PSScriptRoot -ChildPath 'TestHarness.psm1'
 Import-TestProductionModule -Name RuntimeContract, DependencyPreflight, VaultPathValidation, OperationRequest
 Import-Module -Name (Join-Path -Path (Get-TestScriptsRoot) -ChildPath 'SessionWorkflow.psm1') -Global
 Import-Module -Name (Join-Path -Path $PSScriptRoot -ChildPath 'TestHelpers.psm1') -Global
+Import-Module -Name (Join-Path -Path (Get-TestScriptsRoot) -ChildPath 'PlayerSafety.psm1') -Global
 
 BeforeAll {
     $script:LoreFixture = New-TestVaultFixture -Name 'lore' -ProfileText "version: 1`nguidance:`n  path: .dmassist-guidance.md`n" -Notes ([ordered]@{
@@ -80,6 +81,44 @@ Describe 'Knowledge judgment entry-point integration' {
         $preview.workflowResult.overallStatus | Should -BeExactly 'complete'
         $preview.workflowResult.deliverables[0].preview.requiresApproval | Should -BeTrue
         $preview.workflowResult.deliverables[0].preview.targets.Count | Should -Be 2
+    }
+}
+
+Describe 'Contradiction and final-byte player delivery integration' {
+    It 'preserves conflicting accounts and returns either complete safe bytes or no unsafe bytes' {
+        $contradiction = New-DmWorkflowContradiction -Identity 'gate-account' -Accounts @(
+            [ordered]@{ identity = 'session-one'; path = 'Sessions/One.md'; version = 'sha256:' + ('a' * 64) },
+            [ordered]@{ identity = 'session-two'; path = 'Sessions/Two.md'; version = 'sha256:' + ('b' * 64) }
+        )
+        $contradiction.relation | Should -BeExactly 'unresolved'
+        $contradiction.sourcesUnchanged | Should -BeTrue
+
+        $request = [ordered]@{
+            audience = 'Synthetic Group'
+            intendedBoundary = 'opening'
+            sourceRefs = @([ordered]@{ identity = 'safe-source'; path = 'Lore/Gate.md' })
+            knowledgeBasis = @([ordered]@{ subjectId = 'character:scout'; contentIdentity = 'gate-rumor'; status = 'rumor' })
+        }
+        $safeSegments = @(
+            [ordered]@{ content = 'The gate is spoken of in rumor.'; decisions = @('retain'); withinBoundary = $true; audienceAuthorized = $true; knowledgeAuthorized = $true; exclusionSafe = $true }
+        )
+        $safe = Get-DmPlayerSafetyDecision -Request $request -Kind handout `
+            -FinalBytes 'The gate is spoken of in rumor.' -CandidateSegments $safeSegments `
+            -VersionedSourceRefs @([ordered]@{ identity = 'safe-source'; path = 'Lore/Gate.md'; version = 'sha256:' + ('c' * 64) }) `
+            -CandidateComplete $true -BoundaryComplete $true
+        $safe.status | Should -BeExactly 'available'
+        $safe.safeContent | Should -BeExactly 'The gate is spoken of in rumor.'
+        $safe.playerSafety.passed | Should -BeTrue
+
+        $blocked = Get-DmPlayerSafetyDecision -Request $request -Kind handout `
+            -FinalBytes 'DM truth and revealing link.' -CandidateSegments @(
+                [ordered]@{ content = 'DM truth and revealing link.'; decisions = @('block'); withinBoundary = $true; audienceAuthorized = $false; knowledgeAuthorized = $false; exclusionSafe = $false }
+            ) `
+            -VersionedSourceRefs @([ordered]@{ identity = 'safe-source'; path = 'Lore/Gate.md'; version = 'sha256:' + ('c' * 64) }) `
+            -CandidateComplete $true -BoundaryComplete $true
+        $blocked.status | Should -BeExactly 'blocked'
+        $blocked.safeContent | Should -BeNull
+        $blocked.playerSafety.passed | Should -BeFalse
     }
 }
 

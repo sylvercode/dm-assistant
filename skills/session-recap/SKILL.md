@@ -16,3 +16,8 @@ deliverables with their own proposals and approval.
 Recap writes require exact preview and a later explicit DM approval. Missing,
 stale, or mismatched approval leaves the recap unapplied. A fresh prepare and
 preview cycle is required after any changed state.
+
+Player-facing read-aloud or handout delivery is independent. It has no inherited
+recap target, write, preview, or approval. A complete final-byte candidate must
+pass the audience, boundary, source, and knowledge checks; without it, delivery
+is blocked and returns no partial content.
