@@ -216,19 +216,19 @@ group judgment with an explicit exception and revised truth-safe boundary.
 
 ### Entry-point integration test
 
-- [ ] T082 [US3] Add representative `knowledge.judgment` entry-point integration using fixed `SYN-SC004-01` through `SYN-SC004-03` and `SYN-SC006-05` input variations for explicit character/group subjects, one exception, rumor/mistaken-belief truth containment, no provenance, and its own approval in `tests\powershell\KnowledgeLoreEvolution.Tests.ps1`; reuse Foundation assertions without duplicating exhaustive matrices
+- [X] T082 [US3] Add representative `knowledge.judgment` entry-point integration using fixed `SYN-SC004-01` through `SYN-SC004-03` and `SYN-SC006-05` input variations for explicit character/group subjects, one exception, rumor/mistaken-belief truth containment, no provenance, and its own approval in `tests\powershell\KnowledgeLoreEvolution.Tests.ps1`; reuse Foundation assertions without duplicating exhaustive matrices
 
 ### Implementation for User Story 3
 
-- [ ] T083 [US3] Implement the exact knowledge judgment, scope, subject, membership, exception-object, status, truth-reference, and target allowlists in `skills\vault-orientation\scripts\SessionWorkflow.psm1`
-- [ ] T084 [US3] Implement exact subject/target proposals, group membership, exception correspondence, and person/character identity separation in `skills\vault-orientation\scripts\SessionWorkflow.psm1`
-- [ ] T085 [US3] Implement exception supersession from a fresh explicit DM judgment while preserving prior entry context in `skills\vault-orientation\scripts\SessionWorkflow.psm1`
-- [ ] T086 [US3] Integrate `knowledge.judgment` prepare/preview/apply with deterministic target order and always-required later approval in `skills\knowledge-lore-evolution\scripts\Invoke-DmKnowledgeLoreEvolution.ps1`
-- [ ] T087 [US3] Forbid session provenance, session sources, evidence logs, and inferred evidence while permitting direct DM authority in `skills\knowledge-lore-evolution\scripts\Invoke-DmKnowledgeLoreEvolution.ps1`
-- [ ] T088 [US3] Consume player-safety truth-boundary helpers for `known`, `rumor`, `mistaken-belief`, and `does-not-know` without promoting belief to truth in `skills\knowledge-lore-evolution\scripts\Invoke-DmKnowledgeLoreEvolution.ps1`
-- [ ] T089 [US3] Document DM authority, explicit subject/exception identity, no evidence or provenance, always-required approval, supersession, and player boundaries in `skills\knowledge-lore-evolution\SKILL.md`
-- [ ] T090 [US3] Run the knowledge entry-point integration through `tests\powershell\Invoke-Tests.ps1` with `tests\powershell\KnowledgeLoreEvolution.Tests.ps1`
-- [ ] T091 [US3] Resolve only US3 integration failures without duplicating Foundation exception/approval/schema matrices in `tests\powershell\KnowledgeLoreEvolution.Tests.ps1`
+- [X] T083 [US3] Implement the exact knowledge judgment, scope, subject, membership, exception-object, status, truth-reference, and target allowlists in `skills\vault-orientation\scripts\SessionWorkflow.psm1`
+- [X] T084 [US3] Implement exact subject/target proposals, group membership, exception correspondence, and person/character identity separation in `skills\vault-orientation\scripts\SessionWorkflow.psm1`
+- [X] T085 [US3] Implement exception supersession from a fresh explicit DM judgment while preserving prior entry context in `skills\vault-orientation\scripts\SessionWorkflow.psm1`
+- [X] T086 [US3] Integrate `knowledge.judgment` prepare/preview/apply with deterministic target order and always-required later approval in `skills\knowledge-lore-evolution\scripts\Invoke-DmKnowledgeLoreEvolution.ps1`
+- [X] T087 [US3] Forbid session provenance, session sources, evidence logs, and inferred evidence while permitting direct DM authority in `skills\knowledge-lore-evolution\scripts\Invoke-DmKnowledgeLoreEvolution.ps1`
+- [X] T088 [US3] Consume player-safety truth-boundary helpers for `known`, `rumor`, `mistaken-belief`, and `does-not-know` without promoting belief to truth in `skills\knowledge-lore-evolution\scripts\Invoke-DmKnowledgeLoreEvolution.ps1`
+- [X] T089 [US3] Document DM authority, explicit subject/exception identity, no evidence or provenance, always-required approval, supersession, and player boundaries in `skills\knowledge-lore-evolution\SKILL.md`
+- [X] T090 [US3] Run the knowledge entry-point integration through `tests\powershell\Invoke-Tests.ps1` with `tests\powershell\KnowledgeLoreEvolution.Tests.ps1`
+- [X] T091 [US3] Resolve only US3 integration failures without duplicating Foundation exception/approval/schema matrices in `tests\powershell\KnowledgeLoreEvolution.Tests.ps1`
 
 **Checkpoint**: Knowledge changes only explicitly named and approved
 character/group subjects and exceptions; no session proof is accepted or needed.

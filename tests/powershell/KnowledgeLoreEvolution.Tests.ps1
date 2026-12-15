@@ -8,6 +8,8 @@ BeforeAll {
         '.dmassist-guidance.md' = 'Synthetic designated guidance.'
         'Lore/Gate.md' = 'The synthetic gate is closed.'
         'Sessions/Session.md' = 'The synthetic gate opened.'
+        'Characters/Scout.md' = 'Synthetic scout knowledge note.'
+        'Characters/Mage.md' = 'Synthetic mage knowledge note.'
     })
     Enable-TestAuthorizationProvider -VaultRoot $script:LoreFixture.Root
 }
@@ -22,6 +24,62 @@ Describe 'Knowledge and lore operation registration' {
             $operation.factChanging | Should -BeTrue
             { Unregister-DmOperation -Name $name } | Should -Throw
         }
+    }
+}
+
+Describe 'Knowledge judgment entry-point integration' {
+    It 'changes only named subjects with an explicit exception and no session provenance' {
+        $scriptPath = Join-Path -Path (Get-TestRepositoryRoot) -ChildPath 'skills\knowledge-lore-evolution\scripts\Invoke-DmKnowledgeLoreEvolution.ps1'
+        $request = [ordered]@{
+            workflowRequestId = 'synthetic-knowledge-004-02'
+            vaultRoot = $script:LoreFixture.Root
+            callerPreflight = [ordered]@{ vaultRoot = $script:LoreFixture.Root; dependenciesReady = $true; vaultAuthorized = $true }
+            campaignGroup = [ordered]@{ campaign = 'Synthetic Campaign'; group = 'Synthetic Group' }
+            deliverables = @([ordered]@{
+                deliverableId = 'knowledge'
+                kind = 'knowledge-judgment'
+                dependencies = @()
+                requiresCampaignWrite = $true
+                operation = 'knowledge.judgment'
+                request = [ordered]@{
+                    judgment = [ordered]@{
+                        kind = 'dm-judgment'
+                        scope = 'subset'
+                        subjects = @('scout', 'mage')
+                        exceptions = @([ordered]@{ scope = 'character:mage'; kind = 'different-status'; replacementStatus = 'does-not-know' })
+                        content = 'The gate is rumored open.'
+                        status = 'mistaken-belief'
+                        truthReference = $null
+                    }
+                    sources = @([ordered]@{ identity = 'group-knowledge'; path = 'Characters/Scout.md'; role = 'group-knowledge' })
+                    targets = @(
+                        [ordered]@{ identity = 'character:scout'; path = 'Characters/Scout.md' }
+                        [ordered]@{ identity = 'character:mage'; path = 'Characters/Mage.md' }
+                    )
+                }
+            })
+        }
+        $prepared = & $scriptPath -Action prepare -RequestJson (ConvertTo-Json -InputObject $request -Depth 20 -Compress)
+        $prepared.workflowResult.overallStatus | Should -BeExactly 'complete'
+        $preparation = $prepared.workflowResult.deliverables[0].preparation
+        $preparation.subjects | Should -Be @('scout', 'mage')
+        $preparation.exceptions.Count | Should -Be 1
+        $preparation.truthExposureBoundary | Should -BeExactly 'dm-only'
+
+        $detail = $request.deliverables[0].request
+        $detail.preparationId = 'sha256:' + ('a' * 64)
+        $detail.proposedContent = [ordered]@{
+            kind = 'knowledge-judgment'
+            judgment = $detail.judgment
+            targetUpdates = @(
+                [ordered]@{ targetIdentity = 'character:scout'; content = 'The gate is rumored open.'; includedExceptionIds = @() }
+                [ordered]@{ targetIdentity = 'character:mage'; content = 'The mage does not know the gate status.'; includedExceptionIds = @('character:mage') }
+            )
+        }
+        $preview = & $scriptPath -Action preview -RequestJson (ConvertTo-Json -InputObject $request -Depth 20 -Compress)
+        $preview.workflowResult.overallStatus | Should -BeExactly 'complete'
+        $preview.workflowResult.deliverables[0].preview.requiresApproval | Should -BeTrue
+        $preview.workflowResult.deliverables[0].preview.targets.Count | Should -Be 2
     }
 }
 

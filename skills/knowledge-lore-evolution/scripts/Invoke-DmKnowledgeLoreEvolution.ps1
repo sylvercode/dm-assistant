@@ -169,7 +169,19 @@ foreach ($deliverable in $workflow.deliverables) {
             $proposed = if ($operation -ceq 'lore.evolution') {
                 [ordered]@{ kind = 'lore-evolution'; factId = [string]$request.evolution.factId; preservedPriorContext = [string]$request.evolution.priorState; newState = [string]$request.evolution.newState; provenance = $request.evolution.provenance; targetUpdates = @([ordered]@{ targetIdentity = [string]$request.targets[0].identity; content = [string]$request.evolution.newState }) }
             }
-            else { [ordered]@{ kind = 'knowledge-judgment'; judgment = $request.judgment; targetUpdates = @() } }
+            else {
+                $targetUpdates = [System.Collections.Generic.List[object]]::new()
+                foreach ($target in $request.targets) {
+                    $targetIdentity = [string]$target.identity
+                    $included = [System.Collections.Generic.List[string]]::new()
+                    foreach ($exception in $request.judgment.exceptions) {
+                        if ([string]$exception.scope -ceq $targetIdentity) { $included.Add([string]$exception.scope) }
+                    }
+                    $content = [string]$request.judgment.content
+                    $targetUpdates.Add([ordered]@{ targetIdentity = $targetIdentity; content = $content; includedExceptionIds = [string[]]$included.ToArray() })
+                }
+                [ordered]@{ kind = 'knowledge-judgment'; judgment = $request.judgment; targetUpdates = [object[]]$targetUpdates.ToArray() }
+            }
             $deliverables.Add([ordered]@{
                 deliverableId = [string]$deliverable.deliverableId
                 kind = [string]$deliverable.kind
@@ -195,6 +207,26 @@ foreach ($deliverable in $workflow.deliverables) {
         else {
             $featureRequest.previewId = [string]$request.previewId
             $featureRequest.approvedPreviewId = [string]$request.approvedPreviewId
+            $previewRequest = [ordered]@{
+                contractVersion = [string]$featureRequest.contractVersion
+                requestId = [guid]::NewGuid().ToString()
+                operation = [string]$featureRequest.operation
+                vaultRoot = [string]$featureRequest.vaultRoot
+                callerPreflight = $featureRequest.callerPreflight
+                campaignGroup = $featureRequest.campaignGroup
+                mode = 'preview'
+                arguments = $featureRequest.arguments
+                targets = [string[]]$featureRequest.targets
+            }
+            $preview = Invoke-DmPreview -Request $previewRequest
+            if ($null -eq $preview.preview -or [string]$preview.preview.previewId -cne [string]$request.previewId -or
+                [string]$preview.preview.previewId -cne [string]$request.approvedPreviewId) {
+                $deliverables.Add([ordered]@{ deliverableId = [string]$deliverable.deliverableId; kind = [string]$deliverable.kind; status = 'blocked'; message = 'The knowledge/lore approval no longer matches the exact preview.'; isPartialCompletion = $false })
+                $blockedItems.Add([ordered]@{ kind = 'deliverable'; deliverableId = [string]$deliverable.deliverableId; completionCode = 'CONFIRMATION_REQUIRED'; message = 'A fresh preview and later DM approval are required.' })
+                continue
+            }
+            $featureRequest.reviewedVersions = [object[]]$preview.preview.reviewedVersions
+            $featureRequest.reviewedDependencyVersions = [object[]]$preview.preview.reviewedDependencyVersions
             $apply = Invoke-DmApply -Request $featureRequest
             $status = if ($apply.result.completionCode -ceq 'NO_CHANGES') { 'unchanged' } elseif ($apply.result.completionStatus -ceq 'complete') { 'applied' } else { 'failed' }
             $deliverables.Add([ordered]@{ deliverableId = [string]$deliverable.deliverableId; kind = [string]$deliverable.kind; status = $status; message = 'Lore/knowledge apply result is complete.'; isPartialCompletion = $false })

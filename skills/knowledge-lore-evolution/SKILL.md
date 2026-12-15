@@ -17,3 +17,10 @@ Future intent is not established lore.
 Every knowledge or lore write requires its own exact preview and later explicit
 DM approval. Contradictions remain unresolved until a new explicit DM decision;
 the operation never prefers or synthesizes an account.
+
+Knowledge judgments may name individual characters, subsets, or an explicit
+group. Exception membership must be explicit; person controllers or unnamed
+group members must not be inferred. Rumor or mistaken-belief status exposes only
+the permitted belief to players, never underlying truth or revealing references.
+A knowledge judgment carries no session provenance or evidence log; direct DM
+authority and a later approved preview are the only applied basis.
