@@ -4,4 +4,4 @@
 
 ### Added
 
-- Document the current capability, validation, and safeguard baseline (#25).
+- Add a working capability and risk inventory for the architecture review (#25).
