@@ -112,6 +112,9 @@ root as `vault_root` whenever multiple roots are configured.
 
 ## Verification Evidence Boundaries
 
+See the [working capability and risk inventory](capability-and-risk-inventory.md)
+for the architecture review in #24.
+
 Installed-client checks and local runtime tests establish different things.
 Feature 001's disposable Copilot CLI installed-client run verified Resolver
 readiness and exact-root authorization via `get_server_info`, and exercised
