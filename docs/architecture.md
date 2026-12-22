@@ -72,6 +72,11 @@ Do not add legacy component-path fields such as `skills`, `agents`, or
 `mcpServers` to the manifest. Client-specific manifest data, if needed, belongs
 under `extensions`, keyed by reverse-domain namespace.
 
+The [responsibility rubric](responsibility-rubric.md) is the decision guide for
+assigning future capabilities to Markdown skills, deterministic tools,
+Obsidian Link Resolver operations, or hybrids. It does not declare any
+additional MCP integration or runtime migration as shipped behavior.
+
 ## Campaign Data Boundary
 
 The plugin is an installable package, not a campaign vault. Campaign Markdown
