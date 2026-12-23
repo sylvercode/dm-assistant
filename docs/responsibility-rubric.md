@@ -5,6 +5,10 @@ inventory](capability-and-risk-inventory.md) into a repeatable ownership
 decision. It is a proposal guide for architecture review, not evidence that a
 candidate is implemented or verified. The shipped PowerShell runtime and
 Obsidian Link Resolver remain the only documented implementations in scope.
+The [product decisions](#product-decisions-and-evidence-for-29) establish the
+target direction. They do not imply that it has been implemented or that
+client behavior has been verified; the current skills still apply until their
+contracts and implementations change.
 
 ## Decision questions
 
@@ -16,9 +20,11 @@ Classify a responsibility only after answering all applicable questions:
    together with explicit DM authority.
 2. **Does the existing Resolver contract already provide the operation?**
    Reuse the Resolver for link resolution and server-reported startup
-   configuration within its documented contract. Resolution and root reporting
-   are not authorization evidence, and Resolver symlink containment is not
-   established by the preflight.
+   configuration within its documented contract. Successful resolution or
+   server availability alone is not authorization evidence. The current skill
+   uses an exact match against the roots reported by `get_server_info` as its
+   authorization check; that check does not establish Resolver symlink
+   containment.
 3. **Is there a precisely verifiable invariant?**
    Assign it to deterministic code only when the inputs, outputs, target scope,
    and failure behavior are mechanically testable. The code must fail closed
@@ -64,7 +70,8 @@ Every candidate should produce one record with these fields:
 
 ## Worked article authoring flow
 
-The shipped authoring entry point is a representative hybrid:
+The shipped authoring entry point is a representative hybrid. This describes
+the current behavior, not the decided target policy below:
 
 1. **Prepare** - The skill activates vault orientation and establishes the exact
    vault and live prerequisites. `Invoke-ArticleStage prepare` validates the
@@ -85,22 +92,24 @@ The shipped authoring entry point is a representative hybrid:
    article requires a scoped preview and explicit DM approval. A human response
    cannot be inferred from client permission or silence.
 5. **Apply** - The skill sends the unchanged preview and exact preview identity.
-   The runtime regenerates the preview, rechecks authorization and target state,
-   and performs create-only write. A stale input, destination conflict,
-   mismatched preview, or unavailable safe-write mechanism stops without
-   automatically retrying or replacing existing content.
+   The runtime regenerates the preview, rechecks the supplied caller
+   confirmation and target state, and performs a create-only write. It does
+   not independently reauthenticate the active MCP session. A stale input,
+   destination conflict, mismatched preview, or unavailable safe-write
+   mechanism stops without automatically retrying or replacing existing content.
 
-The exact in-vault destination must be absent, with an existing parent. The
-bundled or valid configured template takes precedence according to the current
-authoring contract; invalid configured templates block instead of falling back
-to guessed configuration. A new article that records actual play or changes
-established continuity uses `note.create-article-fact-change`; ordinary
-page-local creation uses `note.create-article`.
+The exact in-vault destination must be absent, with an existing parent. A valid
+configured template takes precedence over a bundled default; invalid configured
+templates block instead of falling back to guessed configuration. A new article
+that records actual play or changes established continuity uses
+`note.create-article-fact-change`; ordinary page-local creation uses
+`note.create-article`.
 
 ## Technical invariants and failure behavior
 
-The following classifications include the invariant and refusal behavior that
-a future implementation should preserve or justify changing:
+The following table describes the current invariants and refusal behavior.
+Changes to them are decided below but require adaptation of the relevant
+contracts and implementations; they are not current behavior.
 
 | Responsibility | Owner | Exact invariant | Failure behavior |
 | --- | --- | --- | --- |
@@ -108,7 +117,7 @@ a future implementation should preserve or justify changing:
 | Canonical vault containment | Deterministic code | Every target resolves inside the selected canonical vault boundary. | `PATH_OUTSIDE_VAULT`, `PATH_INVALID`, or a structured conflict stops without target access or write. |
 | No-overwrite article creation | Deterministic code | A reviewed article destination is absent immediately before creation and remains absent through staging. | `TARGET_CONFLICT` stops and reports the race or occupied destination; no existing file is replaced. |
 | Preview freshness | Deterministic code | The preview is bound to target, content, consumed dependencies, runtime version, and exact preview identity. | Stale or mismatched state returns `TARGET_CONFLICT`; apply must not reuse or silently rebuild approval. |
-| Safe apply | Deterministic code | Inputs and target state match immediately before the write, and the reviewed approval identity matches the applied preview. | Stop on stale state or approval mismatch. Apply reports earlier completed changes without rollback. |
+| Safe apply | Deterministic code | Inputs and target state match immediately before the write; when approval is required, its identity matches the applied preview. | Stop on stale state or approval mismatch. Apply reports earlier completed changes without rollback. |
 | Profile proposal | Review-only code | Proposal output does not change profile or note state. | Invalid or ambiguous data produces a block or a review-only result, never guessed settings or authorization. |
 | Editorial fact and audience classification | Skill + DM | Known DM-only facts and revealing links are withheld from player-facing output; uncertain material is not exposed or invented. | Stop and ask; do not replace missing knowledge with placeholders or inferred links. |
 
@@ -135,13 +144,14 @@ it through the user-facing mechanism rather than guessing.
 
 ## Preflight cost comparison
 
-Three options have distinct trade-offs and remain undecidable for #29:
+Three options have distinct trade-offs. The product decision selects optional
+manual diagnostics for the target design; #29 must evaluate the consequences:
 
 | Option | Benefit | Cost and risk | Evidence needed |
 | --- | --- | --- | --- |
 | Live preflight for every interaction | Detects the fresh MCP, tool, and exact-vault state at the interaction boundary. | Repeating authorization and tool checks adds the reported workflow friction and permission burden. | Supported-client measurements of prompt frequency and denial behavior. |
 | Reuse for the active session and exact vault | Preserves authorization evidence without repeating successful checks while evidence remains valid. | Configuration or vault state can change unnoticed; the current model must detect known or suspected invalidation and stop for failures or lost evidence. | Session invalidation behavior and a real-vault walkthrough. |
-| Optional manual diagnostics | Reduces routine interruption; a user can request readiness or authorization diagnosis when needed. | Access may proceed with stale or changed state unless a safe, scoped recheck remains at the point of vault access. | Which operations require live evidence, and a clear diagnostics contract. |
+| Optional manual diagnostics | Could reduce routine interruption; a user can request readiness or authorization diagnosis when needed. | Without a live recheck, access can proceed when Resolver configuration or vault state has changed, or when prerequisites are missing. Failures may instead surface at the point of use. | Which checks move to diagnostics, and evidence for the resulting behavior and permission frequency. |
 
 The inventory proposal should not describe these options as measured
 alternatives. Reported friction is disposable-vault maintainer observation, not
@@ -166,12 +176,12 @@ the vault owner while PowerShell containment remains mandatory.
 
 ### Deterministic runtime
 
-Reuse the shipped PowerShell runtime for existing request validation,
+For shipped behavior, reuse the PowerShell runtime for existing request validation,
 filesystem boundaries, profile validation, previews, freshness, approval
 binding, and create-only safe writes. Do not duplicate these mechanics in skill
 prose or a speculative MCP wrapper unless a future runtime changes the contract.
-Revisit the implementation only for a documented portability, reliability,
-language, MCP, or platform gap supported by real evidence.
+The decided C# direction and specific changes are described below; #29 must
+work out the migration, unresolved guarantees, and evidence-based contingencies.
 
 One known runtime limitation must remain visible: generic `note.replace-text`
 can target an existing `.dmassist.yaml` without validating the replacement as a
@@ -197,3 +207,154 @@ These scenarios check the rubric rather than establish new behavior:
 | Handout may expose a DM-only fact or revealing link | Withhold the uncertain section and ask; keep DM-only facts in DM-facing context. | No runtime fact or audience judgment should substitute for skill review. | Do not deliver or apply uncertain player-facing content. |
 | Inventory and profile proposal | Classify guidance and propose mappings, while recognizing that a proposal is not a write approval. | Produce a review-only result and leave files unchanged. | DM may approve a separate future profile apply; it is not implicit in this proposal. |
 | Mismatched or stale approval | Stop and explain which preview or input changed. | Reject mismatched preview ID, target, dependency, or runtime state. | Ask for a fresh prepare/preview and approval when the broader change remains approved. |
+
+## Product decisions and evidence for #29
+
+The following records the product owner's decisions from the architecture
+discussion on 2026-12-22. These are **official decisions for the target
+direction**, not shipped behavior, validation results, or permission to bypass
+the current skills. Implementation details, client behavior, and fallback
+choices remain subject to evidence. The existing
+[runtime support record](powershell-runtime-support.md) and
+[authoring skill](../skills/article-authoring/SKILL.md) remain authoritative
+for today's operations.
+
+### Priorities and trust model
+
+1. Minimize execution-authorization prompts in the Copilot harness. Investigate
+   zero where supported, but do not assume it is possible or circumvent a
+   denial. A runtime check that does not cause a prompt does not necessarily
+   explain prompt frequency.
+2. Make the code easier for the product architect to read, debug, and extend.
+   PowerShell syntax and unclear invocation paths are the stated obstacles.
+   The architect should be able to trace an article operation from the MCP
+   entry point to the write and add or change a simple allowlisted operation.
+   This is a maintainer constraint, not a feature the DM must learn.
+3. Reassess existing safeguards instead of treating all of them as mandatory.
+   The maintainer considers some protection disproportionate to the product's
+   needs, favors a clear explicitly requested action over repeated approval,
+   and assumes the vault is managed in Git for recovery.
+
+The target functional scope remains the vault selected by the user, once per
+session. The product owner decided to rely on OS and harness permissions for
+execution rather than adding a separate plugin authorization gate. **A command
+permission does not itself establish a vault-scoped filesystem sandbox**:
+whether the selected-vault boundary is technically enforced, and by which
+component, requires evidence and a decision. A process could otherwise access
+other files available to the OS account. Selection is a scope requirement, not
+proof that access is confined to that scope.
+
+Git recovery is an assumption, not a rollback guarantee. Untracked files,
+pre-existing uncommitted changes, partial writes, or concurrent edits might not
+be recoverable from a commit. Do not require the entire vault to be clean; the
+preference is to preserve changes already present on the targeted files before
+the task. The maintainer accepts the risk that a change made concurrently while
+the LLM is working could be overwritten: the proposed flow would not block on
+freshness rechecks between preview and apply. How pre-existing changes are
+identified and preserved without reintroducing a concurrent-change guard
+remains an implementation question for #29.
+
+### Decided architecture direction
+
+- **C#/.NET on Windows:** Implement the representative article flow natively
+  in C#, not merely as a C# wrapper around PowerShell. Favor an explicit,
+  understandable operation path and few abstractions. The desired deployment
+  is framework-dependent, with the .NET runtime installed manually; no
+  automatic install, upgrade, elevation, or bootstrap script. If .NET is
+  absent, the server cannot start its own diagnostic: document the host's
+  startup error and manual installation instructions instead.
+- **Version:** The maintainer selected the latest stable .NET, .NET 11 STS at
+  the time of discussion, over .NET 10 LTS. According to the
+  [Microsoft support policy](https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core),
+  both then had an end-of-support date of 2028-11-14. Recheck runtime version,
+  patch requirements, Windows architecture, and support dates when implementing.
+- **MCP:** Use one local `stdio` DM Assistant server and a generic dispatcher
+  restricted to a closed list of operations and validated per-operation
+  arguments. Do not expose arbitrary shell or PowerShell execution. The
+  separately configured Obsidian Link Resolver remains a separate server.
+  The eventual transport, plugin discovery, packaging, and permission behavior
+  are hypotheses until tested in the intended clients.
+- **Approval scope:** Prefer a persistent approval limited to the DM Assistant
+  server where supported, otherwise a session-scoped approval. Do not enable
+  a global `Approve all` setting merely to reduce prompts. The target is at
+  most one server approval in a cold session and no further per-call approval;
+  persistent reuse across sessions is desirable only when supported at the
+  chosen scope. Measure separately in the standalone GitHub Copilot app and
+  Copilot CLI. Neither plugin installation nor the MCP protocol guarantees
+  this permission scope or prompt count.
+- **Vault handoff:** Keep the user's session selection in the client context
+  and pass `vaultRoot` explicitly on each tool call. This repeats an argument,
+  not a user-facing question or Resolver preflight. It was preferred to a
+  stateful `select_vault` server command, whose in-memory choice could be lost
+  on restart or become stale, and to persistent vault configuration, whose
+  scope and host-specific state would need separate management.
+- **Diagnostics:** Provide a manually invoked, read-only diagnostic for runtime
+  and Resolver prerequisites, including version and exact configured-root
+  checks, without reading campaign notes or changing the vault. Normal local
+  article operations would not run an automatic Resolver preflight. When a
+  link must actually be resolved, pass the selected `vault_root` directly to
+  `resolve_obsidian_link` and report Resolver errors; do not automatically
+  call `get_server_info` first. The inspected upstream Resolver's
+  [root selection](https://github.com/sylvercode/obsidian-link-resolver/blob/1ad9de58d6242bf3c158419278b1718afe583ea3/crates/obsidian-link-resolver-mcp/src/mcp.rs#L533-L562)
+  checks that the requested root is configured and the context is within it,
+  but this is not independent user authorization or proof of symlink-target
+  containment. How the DM Assistant diagnostic obtains live information from
+  a separate Resolver server without a plugin-owned MCP client is unresolved.
+
+For comparison, Agent Plugins document root-level
+[`mcp.json` discovery and local `stdio` servers](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-plugin-reference#components).
+Copilot CLI documents [tool permission scopes](https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/configure-copilot-cli#setting-allowed-tools),
+and the Copilot app documents [session permission modes](https://docs.github.com/en/copilot/how-tos/github-copilot-app/agent-sessions#choosing-tool-permissions).
+These documents describe possible client features, not observed behavior for
+this plugin, and do not establish that both clients offer the same persistent
+server-only approval.
+
+### Decided workflow and editorial trade-offs
+
+- The DM expresses intent in natural language; the LLM chooses the internal
+  operation. Favor separate internal create and update operations rather than
+  an opaque upsert. Creation of an absent article should not replace an
+  existing destination; editing an existing note is a distinct operation.
+- For a clear, explicitly scoped request, show the proposed scope or diff and
+  apply without waiting for a second approval, including multi-note edits,
+  deletions, reorganizations, and continuity or actual-play changes. Ask when
+  the intended targets or result are ambiguous; do not infer unspecified
+  destructive actions. A visible preview is not an approval-binding lock.
+- Handouts are DM drafts marked for review before sharing, without a blocking
+  automated DM-secret filter. The DM is responsible for final player-facing
+  review. The risk of disclosing DM-only facts or revealing links is accepted
+  as part of this proposal, not claimed to be eliminated.
+
+These are decided changes to the safeguards documented above, including the
+current skill's exact-vault preflight, fact-change approval, preview binding,
+freshness checks, and player-facing content gate. No existing skill or runtime
+behavior changes merely because they are recorded here.
+
+### Prototype evidence and decisions still needed
+
+The decided experiment is a complete native C# article-authoring slice:
+prepare, skill-led drafting, preview, and apply through the proposed MCP
+server, using only synthetic disposable vaults. Observe server launch and
+discovery, successful and denied calls, prompt count and scope, and error
+behavior separately in the Copilot app and CLI. Exercise the local article path
+without an automatic Resolver preflight and verify the claimed functional
+vault scope. The maintainer will assess whether the code path is traceable and
+extensible; the DM does not need to understand its implementation. If that
+slice is validated, the longer-term direction is an incremental
+replacement of the other PowerShell runtime operations rather than a single
+full rewrite.
+
+The prompt threshold is a **target to measure**, not a proven capability.
+If the MCP approach produces equal prompt counts, C# may still be worthwhile
+for maintainability, but it must not be presented as a prompt reduction. #29
+must compare this candidate with retaining or simplifying PowerShell and with
+TypeScript, and provide a viable non-MCP alternative if MCP qualification is
+unfavorable or unavailable.
+
+[#27](https://github.com/sylvercode/dm-assistant/issues/27) qualifies MCP on
+Windows before claiming client behavior. [#28](https://github.com/sylvercode/dm-assistant/issues/28)
+tracks the representative native C# cycle; its scope must agree with the
+decisions above. #29 should document the phased rollout and evidence-based
+contingencies, resolve remaining technical questions, identify affected specs
+and follow-up stories, and plan migration of useful session/lore tests without
+assuming a full rewrite or permanent duplicate implementations.
