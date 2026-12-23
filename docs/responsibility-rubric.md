@@ -76,15 +76,18 @@ the current behavior, not the decided target policy below:
 1. **Prepare** - The skill activates vault orientation and establishes the exact
    vault and live prerequisites. `Invoke-ArticleStage prepare` validates the
    profile and template selection, reads designated guidance, and returns
-   preparation data. Required but missing or ambiguous values are not
-   fabricated.
+   preparation data. The runtime does not decide whether required values are
+   known or unambiguous.
 2. **Draft** - The skill performs editorial judgment. It completes known
-   required markers, withholds uncertain player-facing content, distinguishes
-   DM-only facts and revealing links, and keeps preparation separate from
-   established actual play.
+   required markers only with known, unambiguous values and rejects
+   placeholders such as `TBD`. It withholds uncertain player-facing content,
+   distinguishes DM-only facts and revealing links, and keeps preparation
+   separate from established actual play.
 3. **Preview** - The skill sends the draft and exact context identities to
    `Invoke-ArticleStage preview`. Deterministic code checks the destination,
    profile, guidance, templates, dependencies, and consumed input versions.
+   The entry point rejects an empty draft or a remaining required-marker
+   pattern; it does not detect semantically incomplete values such as `TBD`.
    It refuses occupied or stale targets with `TARGET_CONFLICT` or the
    applicable structured error.
 4. **DM decision** - Ordinary, clearly requested page-local creation can
@@ -121,6 +124,7 @@ contracts and implementations; they are not current behavior.
 | No-overwrite article creation | Deterministic code | A reviewed article destination is absent immediately before creation and remains absent through staging. | `TARGET_CONFLICT` stops and reports the race or occupied destination; no existing file is replaced. |
 | Preview freshness | Deterministic code | The preview is bound to target, content, consumed dependencies, runtime version, and exact preview identity. | Stale or mismatched state returns `TARGET_CONFLICT`; apply must not reuse or silently rebuild approval. |
 | Safe apply | Deterministic code | Inputs and target state match immediately before the write; when approval is required, its identity matches the applied preview. | A stale or occupied target returns `TARGET_CONFLICT`. A missing or mismatched approval digest on generic apply returns `CONFIRMATION_REQUIRED`. The article entry point reports a changed `previewId` as `TARGET_CONFLICT`. Apply reports earlier completed changes without rollback. |
+| Required article markers | Runtime syntax check + skill judgment | The entry point requires nonempty draft text and rejects remaining exact required-marker syntax. It does not validate the meaning of replacement text; `TBD` passes this syntax check. The skill must ensure each required value is established and unambiguous and reject placeholders. | The runtime returns `INVALID_REQUEST` for an empty draft or remaining required marker. The skill asks the DM or stops when a value is unknown, ambiguous, or only a placeholder. |
 | Profile proposal | Review-only code | Proposal output does not change profile or note state. | Invalid or ambiguous data produces a block or a review-only result, never guessed settings or authorization. |
 | Editorial fact and audience classification | Skill + DM | Known DM-only facts and revealing links are withheld from player-facing output; uncertain material is not exposed or invented. | Stop and ask; do not replace missing knowledge with placeholders or inferred links. |
 
@@ -206,7 +210,7 @@ These scenarios check the rubric rather than establish new behavior:
 | --- | --- | --- | --- |
 | Clear one-page article, explicit destination absent | Draft from approved context and choose ordinary local creation. | Validate template, exact vault, destination, freshness, and no-overwrite. | Preview/apply may proceed without redundant approval. |
 | One-page article records an actual-play outcome | Identify the fact-changing or continuity-changing boundary and obtain explicit DM approval. | Bind the exact preview and recheck the destination and consumed inputs. | Do not apply until the exact preview is approved. |
-| Required marker has no established value | Ask the DM, or stop if competing alternatives remain unresolved. | Refuse draft preview if a required value is not complete. | No placeholder or guessed value becomes campaign content. |
+| Required marker has no established value | Determine whether the value is known and unambiguous; ask the DM or stop if it is missing, ambiguous, or only a placeholder. | Reject an empty draft or remaining exact required-marker syntax; it does not establish semantic completeness (`TBD` passes). | The skill does not submit a semantically incomplete draft for preview; no guessed value becomes campaign content. |
 | Handout may expose a DM-only fact or revealing link | Withhold the uncertain section and ask; keep DM-only facts in DM-facing context. | No runtime fact or audience judgment should substitute for skill review. | Do not deliver or apply uncertain player-facing content. |
 | Inventory and profile proposal | Classify guidance and propose mappings, while recognizing that a proposal is not a write approval. | Produce a review-only result and leave files unchanged. | DM may approve a separate future profile apply; it is not implicit in this proposal. |
 | Mismatched or stale approval | Stop and explain which preview or input changed. | Reject mismatched preview ID, target, dependency, or runtime state. | Ask for a fresh prepare/preview and approval when the broader change remains approved. |
