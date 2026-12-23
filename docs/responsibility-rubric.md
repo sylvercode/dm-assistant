@@ -95,8 +95,11 @@ the current behavior, not the decided target policy below:
    The runtime regenerates the preview, rechecks the supplied caller
    confirmation and target state, and performs a create-only write. It does
    not independently reauthenticate the active MCP session. A stale input,
-   destination conflict, mismatched preview, or unavailable safe-write
-   mechanism stops without automatically retrying or replacing existing content.
+   destination conflict, changed article `previewId`, or unavailable
+   safe-write mechanism stops without automatically retrying or replacing
+   existing content. For generic apply operations, an absent or mismatched
+   approval digest returns `CONFIRMATION_REQUIRED`; a stale or occupied target
+   returns `TARGET_CONFLICT`.
 
 The exact in-vault destination must be absent, with an existing parent. A valid
 configured template takes precedence over a bundled default; invalid configured
@@ -117,7 +120,7 @@ contracts and implementations; they are not current behavior.
 | Canonical vault containment | Deterministic code | Every target resolves inside the selected canonical vault boundary. | `PATH_OUTSIDE_VAULT`, `PATH_INVALID`, or a structured conflict stops without target access or write. |
 | No-overwrite article creation | Deterministic code | A reviewed article destination is absent immediately before creation and remains absent through staging. | `TARGET_CONFLICT` stops and reports the race or occupied destination; no existing file is replaced. |
 | Preview freshness | Deterministic code | The preview is bound to target, content, consumed dependencies, runtime version, and exact preview identity. | Stale or mismatched state returns `TARGET_CONFLICT`; apply must not reuse or silently rebuild approval. |
-| Safe apply | Deterministic code | Inputs and target state match immediately before the write; when approval is required, its identity matches the applied preview. | Stop on stale state or approval mismatch. Apply reports earlier completed changes without rollback. |
+| Safe apply | Deterministic code | Inputs and target state match immediately before the write; when approval is required, its identity matches the applied preview. | A stale or occupied target returns `TARGET_CONFLICT`. A missing or mismatched approval digest on generic apply returns `CONFIRMATION_REQUIRED`. The article entry point reports a changed `previewId` as `TARGET_CONFLICT`. Apply reports earlier completed changes without rollback. |
 | Profile proposal | Review-only code | Proposal output does not change profile or note state. | Invalid or ambiguous data produces a block or a review-only result, never guessed settings or authorization. |
 | Editorial fact and audience classification | Skill + DM | Known DM-only facts and revealing links are withheld from player-facing output; uncertain material is not exposed or invented. | Stop and ask; do not replace missing knowledge with placeholders or inferred links. |
 
