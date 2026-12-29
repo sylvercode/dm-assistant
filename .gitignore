@@ -5,3 +5,5 @@ Thumbs.db
 *.swp
 .vscode/
 .idea/
+/tests/fixtures/mcp-stdio-qualification/server/bin/
+/tests/fixtures/mcp-stdio-qualification/server/obj/

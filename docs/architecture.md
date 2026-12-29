@@ -117,6 +117,11 @@ root as `vault_root` whenever multiple roots are configured.
 
 ## Verification Evidence Boundaries
 
+The [MCP stdio qualification procedure](mcp-stdio-qualification.md) provides a
+disposable, plugin-provided fixture for measuring Windows Copilot client
+discovery, launch and permission behavior. Its setup and Dev Container checks
+are evidence for the fixture only; they do not qualify a Windows client.
+
 See the [working capability and risk inventory](capability-and-risk-inventory.md)
 for the architecture review in #24.
 
